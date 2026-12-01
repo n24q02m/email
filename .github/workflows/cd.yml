@@ -16,10 +16,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  packages: write
-  id-token: write
+permissions: {}
 
 env:
   # Release lane: dispatch-only (release_type=beta, then stable); a push never releases.
@@ -42,6 +39,8 @@ jobs:
     name: Verify README registry metadata
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -50,6 +49,8 @@ jobs:
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Python 3.13
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -67,6 +68,8 @@ jobs:
     needs: readme-sync
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
     outputs:
       released: ${{ steps.release.outputs.released }}
       tag: ${{ steps.release.outputs.tag }}
@@ -84,10 +87,12 @@ jobs:
         with:
           app-id: ${{ vars.CI_APP_ID }}
           private-key: ${{ secrets.CI_APP_KEY }}
+          permission-contents: write
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          # Release job pushes via checkout auth and uploads zero artifacts.
+          token: ${{ steps.app-token.outputs.token }} # zizmor: ignore[artipacked]
           fetch-depth: 0
 
       # Dry-run PSR (no_operation_mode => --noop: no commit/tag/push/release) purely to
@@ -95,7 +100,7 @@ jobs:
       # BEFORE the real run creates a git tag or GitHub Release. Same action + SHA and
       # same prerelease inputs as the real step, run against the same untouched checkout,
       # so the computed version is identical.
-      - uses: n24q02m/better-semantic-release@77b49fa0e53dac77a29c6aa47500bae176f22ae4 # v1.13.2
+      - uses: n24q02m/better-semantic-release@d41a1f201db5de6a912f20291806a56ff6e3ec42 # v1.15.0
         id: dryrun
         with:
           github_token: ${{ steps.app-token.outputs.token }}
@@ -172,19 +177,17 @@ jobs:
           echo "::error::Could not verify whether ${PKG}@${COMPUTED_VERSION} exists on npm: 'npm view' failed without an E404 (likely a transient registry/network error, rate limit, or outage). Refusing to proceed so a genuine collision cannot slip through as a false 'free'. Re-run the release once the registry is reachable. npm output: ${output}"
           exit 1
 
-      - uses: n24q02m/better-semantic-release@77b49fa0e53dac77a29c6aa47500bae176f22ae4 # v1.13.2
+      # Version bump runs on the fork (orphan-tag + registry-collision guards).
+      # The fork also creates and publishes the GitHub Release. Nothing attaches an
+      # asset to it afterwards, and nothing may: once Immutable Releases is on, a
+      # published release refuses new assets (HTTP 422).
+      - uses: n24q02m/better-semantic-release@d41a1f201db5de6a912f20291806a56ff6e3ec42 # v1.15.0
         id: release
         with:
           github_token: ${{ steps.app-token.outputs.token }}
           config_file: semantic-release.toml
           prerelease: ${{ env.RELEASE_TYPE == 'beta' }}
           prerelease_token: beta
-
-      - uses: python-semantic-release/publish-action@99d4062dd393b5a7a62c5fe9ed78fb364b5674f2 # v10.7.0
-        if: steps.release.outputs.released == 'true'
-        with:
-          github_token: ${{ steps.app-token.outputs.token }}
-          tag: ${{ steps.release.outputs.tag }}
 
   # ============================================================================
   # Publish to npm
@@ -195,6 +198,9 @@ jobs:
     if: needs.release.outputs.released == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -204,15 +210,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
 
-      - run: bun install --frozen-lockfile
+      - name: Set up Socket Firewall
+        uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall
+
+      - run: sfw bun install --frozen-lockfile
 
       - run: bun run build
       # npm ignores bun.lock: pin the published dependency tree to it, so an
@@ -235,9 +250,9 @@ jobs:
           node -e '
             const [{ files }] = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
             const tests = files.map((file) => file.path).filter((path) => path.includes(".test."))
-            for (const path of tests) console.log(`::error::npm package would ship test file ${path}`)
+            for (const path of tests) console.log("::error::npm package would ship test file " + path)
             if (tests.length > 0) process.exit(1)
-            console.log(`npm package: ${files.length} files, no test files`)
+            console.log("npm package: " + files.length + " files, no test files")
           ' "$RUNNER_TEMP/npm-pack.json"
 
       - run: npm publish --provenance --no-git-checks --tag ${{ needs.release.outputs.is_prerelease == 'true' && 'beta' || 'latest' }}
@@ -272,11 +287,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          no-cache: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
 
       - name: Rewrite package name back to better-email-mcp with rename note
         run: |
@@ -292,7 +311,12 @@ jobs:
           EOF
           head -8 package.json
 
-      - run: bun install --frozen-lockfile
+      - name: Set up Socket Firewall
+        uses: SocketDev/action@ba6de6cc0565af1f42295590380973573297e31f # v1.3.2
+        with:
+          mode: firewall
+
+      - run: sfw bun install --frozen-lockfile
       - run: bun run build
       # A build that compiles test files into the published directory ships them in
       # the tarball, and CD stays green. List what `npm publish` would pack and stop
@@ -305,9 +329,9 @@ jobs:
           node -e '
             const [{ files }] = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))
             const tests = files.map((file) => file.path).filter((path) => path.includes(".test."))
-            for (const path of tests) console.log(`::error::npm package would ship test file ${path}`)
+            for (const path of tests) console.log("::error::npm package would ship test file " + path)
             if (tests.length > 0) process.exit(1)
-            console.log(`npm package: ${files.length} files, no test files`)
+            console.log("npm package: " + files.length + " files, no test files")
           ' "$RUNNER_TEMP/npm-pack.json"
       - name: Publish final @n24q02m/better-email-mcp to npm
         run: npm publish --provenance --access public --no-git-checks --tag latest
@@ -331,6 +355,9 @@ jobs:
             artifact: linux-arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -340,6 +367,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -360,12 +388,14 @@ jobs:
           context: .
           platforms: ${{ matrix.platform }}
           outputs: type=image,"name=${{ env.DOCKERHUB_IMAGE }},${{ env.GHCR_IMAGE }}",push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ github.ref_name }}-${{ matrix.artifact }}
-          cache-to: type=gha,mode=max,scope=${{ github.ref_name }}-${{ matrix.artifact }}
 
-      - run: |
-          mkdir -p ${{ runner.temp }}/digests
-          echo "${{ steps.build.outputs.digest }}" > "${{ runner.temp }}/digests/${{ matrix.artifact }}"
+      - name: Record image digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ARTIFACT: ${{ matrix.artifact }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/digests"
+          printf '%s\n' "$DIGEST" > "${RUNNER_TEMP}/digests/${ARTIFACT}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -381,6 +411,9 @@ jobs:
     needs: [release, build-docker]
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -417,20 +450,22 @@ jobs:
             TAGS="latest ${VERSION} ${MINOR} ${MAJOR}"
           fi
 
-          DIGESTS=$(cat ${{ runner.temp }}/digests/*)
-
           for IMAGE in "$DOCKERHUB_IMAGE" "$GHCR_IMAGE"; do
-            TAG_ARGS=""
+            TAG_ARGS=()
             for TAG in $TAGS; do
-              TAG_ARGS="$TAG_ARGS -t ${IMAGE}:${TAG}"
+              TAG_ARGS+=(-t "${IMAGE}:${TAG}")
             done
-            docker buildx imagetools create $TAG_ARGS \
-              $(echo "$DIGESTS" | xargs -I{} echo "${IMAGE}@{}")
+            DIGEST_ARGS=()
+            while IFS= read -r digest; do
+              [ -n "$digest" ] && DIGEST_ARGS+=("${IMAGE}@${digest}")
+            done < <(cat "${RUNNER_TEMP}"/digests/*)
+            docker buildx imagetools create "${TAG_ARGS[@]}" "${DIGEST_ARGS[@]}"
           done
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: README.md
+          persist-credentials: false
 
       - name: Update DockerHub description
         uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
@@ -518,6 +553,9 @@ jobs:
     if: needs.release.outputs.released == 'true' && needs.release.outputs.is_prerelease != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -527,10 +565,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
 
       - name: Update server.json version
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
         run: |
-          VERSION="${{ needs.release.outputs.version }}"
           jq --arg v "$VERSION" '
             .version = $v |
             .packages = [.packages[] |
@@ -587,6 +627,7 @@ jobs:
     if: needs.release.outputs.released == 'true' && needs.release.outputs.is_prerelease != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: {}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -600,6 +641,7 @@ jobs:
           app-id: ${{ vars.CI_APP_ID }}
           private-key: ${{ secrets.CI_APP_KEY }}
           repositories: claude-plugins
+          permission-actions: write
 
       - name: Dispatch plugin sync
         env:
