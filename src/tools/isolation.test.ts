@@ -38,6 +38,9 @@ const { buildClient, connectedUsers } = vi.hoisted(() => {
           })
         }
       },
+      on: () => undefined,
+      close: () => undefined,
+      authenticated: true,
       logout: async () => undefined,
       getMailboxLock: async () => ({ release }),
       capabilities: new Map<string, boolean | number>(),

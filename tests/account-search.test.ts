@@ -48,6 +48,9 @@ function addSearchFixture(email: string, uid: number): void {
   clients.set(email, {
     connect: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn(),
+    on: vi.fn(),
+    authenticated: true,
     getMailboxLock: vi.fn().mockResolvedValue({ release: vi.fn() }),
     capabilities: new Map<string, boolean | number>(),
     enabled: new Set<string>(),
