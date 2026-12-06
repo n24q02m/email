@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.49.0-beta.1 (2026-12-06)
+
+### Features
+
+- Bump @n24q02m/hull to ^0.14.0 ([#1309](https://github.com/n24q02m/email/pull/1309),
+  [`d277f91`](https://github.com/n24q02m/email/commit/d277f91d2ec6556e3c619ceeb406e9a7f657f166))
+
+
 ## v1.48.0 (2026-12-06)
 
 
