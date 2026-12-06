@@ -2,6 +2,52 @@
 
 <!-- version list -->
 
+## v1.48.0-beta.1 (2026-12-06)
+
+### Bug Fixes
+
+- Keep a pre-login IMAP close from exiting the MCP process
+  ([#1302](https://github.com/n24q02m/email/pull/1302),
+  [`fe4eb29`](https://github.com/n24q02m/email/commit/fe4eb295b9489e431a4c7ddad38badc0f17da494))
+
+- Route regional microsoft consumer domains to outlook oauth
+  ([#1303](https://github.com/n24q02m/email/pull/1303),
+  [`ba5280d`](https://github.com/n24q02m/email/commit/ba5280d31441ad42b30c060665d9c61ee34a71e4))
+
+- **deps**: Lock file maintenance ([#1307](https://github.com/n24q02m/email/pull/1307),
+  [`339cfe6`](https://github.com/n24q02m/email/commit/339cfe66814fec8e6bc537e03d7a661396da7f1a))
+
+- **deps**: Update cross-spawn to 7.1.2 for GHSA-ghv9-86vm-4v8m
+  ([#1308](https://github.com/n24q02m/email/pull/1308),
+  [`b77f0e9`](https://github.com/n24q02m/email/commit/b77f0e98e74c77cd5aa97aee90b58553169ce7a7))
+
+- **deps**: Update minor dependencies ([#1306](https://github.com/n24q02m/email/pull/1306),
+  [`f1e8294`](https://github.com/n24q02m/email/commit/f1e8294651c3cb6b8fe2f2beb476c479333c03d0))
+
+- **deps**: Update oven/bun:1-alpine Docker digest to da81667
+  ([#1304](https://github.com/n24q02m/email/pull/1304),
+  [`e3fe5b4`](https://github.com/n24q02m/email/commit/e3fe5b43d98e79187e338ec79ddc124951af1501))
+
+- **deps**: Update patch dependencies ([#1305](https://github.com/n24q02m/email/pull/1305),
+  [`19dc833`](https://github.com/n24q02m/email/commit/19dc833de7e8e08e71e52bb7c711c8805ddcc2c0))
+
+### Features
+
+- **ci**: Harden CI/CD workflows for CICD-2026 Wave 5
+  ([#1308](https://github.com/n24q02m/email/pull/1308),
+  [`b77f0e9`](https://github.com/n24q02m/email/commit/b77f0e98e74c77cd5aa97aee90b58553169ce7a7))
+
+- **ci**: Harden CI/CD workflows with Socket Firewall, OSV/Scorecard, least-privilege permissions,
+  and cache isolation ([#1308](https://github.com/n24q02m/email/pull/1308),
+  [`b77f0e9`](https://github.com/n24q02m/email/commit/b77f0e98e74c77cd5aa97aee90b58553169ce7a7))
+
+### Testing
+
+- Stub ImapFlow error and close hooks in remaining mocks
+  ([#1302](https://github.com/n24q02m/email/pull/1302),
+  [`fe4eb29`](https://github.com/n24q02m/email/commit/fe4eb295b9489e431a4c7ddad38badc0f17da494))
+
+
 ## v1.47.0 (2026-11-27)
 
 ### Bug Fixes
