@@ -2,6 +2,17 @@
 
 <!-- version list -->
 
+## v1.49.0 (2026-12-06)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1311](https://github.com/n24q02m/email/pull/1311),
+  [`003ce08`](https://github.com/n24q02m/email/commit/003ce086d0741d256d37c9b1865d5f418a56474d))
+
+- **deps**: Update patch dependencies ([#1310](https://github.com/n24q02m/email/pull/1310),
+  [`7edd9d4`](https://github.com/n24q02m/email/commit/7edd9d43996b767a5eeae62eff2f833440d8f173))
+
+
 ## v1.49.0-beta.1 (2026-12-06)
 
 ### Features
