@@ -84,14 +84,14 @@
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/html-to-text": "^9.0.4",
     "@types/mailparser": "^3.9.0",
-    "@types/node": "^26.6.7",
+    "@types/node": "^26.6.11",
     "@types/nodemailer": "^8.0.2",
     "@types/sanitize-html": "^2.16.2",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "description": "IMAP/SMTP email for AI agents -- read, send, organize, and manage attachments across accounts.",
   "main": "build/src/init-server.js",
