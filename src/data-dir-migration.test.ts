@@ -208,4 +208,23 @@ describe('migrateLegacyData', () => {
     expect(second).toBe(first)
     expect(first.migrated).toHaveLength(1)
   })
+
+  it('skips legacy migration when a non-default profile is active', async () => {
+    mkdirSync(join(home, OLD_DIR), { recursive: true })
+    writeFileSync(join(home, OLD_DIR, 'tokens.json'), tokensFile('user@outlook.com', 'rt'))
+    writeFileSync(join(home, OLD_DIR, 'accounts.toml'), '[accounts.work]\nemail="w@x.com"\npassword="p"\n')
+
+    const savedHullProfile = process.env.HULL_PROFILE
+    process.env.HULL_PROFILE = 'work'
+    try {
+      const report = await migrateLegacyData()
+      expect(report.migrated).toEqual([])
+      expect(report.kept).toEqual([])
+      expect(existsSync(join(home, NEW_DIR, 'tokens.json'))).toBe(false)
+      expect(existsSync(join(home, NEW_DIR, 'accounts.toml'))).toBe(false)
+    } finally {
+      if (savedHullProfile === undefined) delete process.env.HULL_PROFILE
+      else process.env.HULL_PROFILE = savedHullProfile
+    }
+  })
 })

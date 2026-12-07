@@ -59,6 +59,35 @@ class TestCheckCredentials(unittest.TestCase):
         mock_exists.side_effect = lambda p: p == "/home/user/.better-email-mcp/tokens.json"
         self.assertTrue(check_credentials._is_configured())
 
+    @patch.dict(os.environ, {"CLAUDE_PLUGIN_OPTION_EMAIL_CREDENTIALS": "opt_creds"}, clear=True)
+    def test_is_configured_plugin_option_env(self):
+        self.assertTrue(check_credentials._is_configured())
+
+    @patch.dict(
+        os.environ,
+        {
+            "CLAUDE_PLUGIN_OPTION_EMAIL_USER": "a@b.c",
+            "CLAUDE_PLUGIN_OPTION_EMAIL_APP_PASSWORD": "pw",
+        },
+        clear=True,
+    )
+    def test_is_configured_plugin_option_user_and_app_password(self):
+        self.assertTrue(check_credentials._is_configured())
+
+    @patch.dict(os.environ, {}, clear=True)
+    @patch("os.path.exists")
+    @patch("os.path.expanduser")
+    def test_is_configured_n24q02m_default_store(self, mock_expanduser, mock_exists):
+        mock_expanduser.return_value = "/home/user"
+        mock_exists.side_effect = lambda p: p == "/home/user/.n24q02m/email/accounts.toml"
+        self.assertTrue(check_credentials._is_configured())
+
+    @patch.dict(os.environ, {"N24Q02M_HOME": "/custom/n24"}, clear=True)
+    @patch("os.path.exists")
+    def test_is_configured_n24q02m_home_env(self, mock_exists):
+        mock_exists.side_effect = lambda p: p == "/custom/n24/email/config.json"
+        self.assertTrue(check_credentials._is_configured())
+
     @patch.dict(os.environ, {}, clear=True)
     @patch("os.path.exists")
     def test_not_configured(self, mock_exists):

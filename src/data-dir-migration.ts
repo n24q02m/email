@@ -47,7 +47,8 @@ import {
   type DataDirLocation,
   dataDirCandidates,
   legacyDataDirs,
-  PerPluginStore
+  PerPluginStore,
+  resolveProfile
 } from '@n24q02m/hull/storage'
 import {
   LEGACY_DATA_DIR_NAME,
@@ -297,6 +298,11 @@ async function migrateHullCredential(report: MigrationReport): Promise<void> {
 
 async function runMigration(): Promise<MigrationReport> {
   const report: MigrationReport = { migrated: [], kept: [] }
+  // Named profiles (--profile / N24Q02M_PROFILE) own isolated state; never pull
+  // default-profile legacy tokens/accounts into a fresh named profile.
+  if (resolveProfile(STORE_PLUGIN) !== 'default') {
+    return report
+  }
   // Tokens & accounts first: they are the state a user notices, and the hull
   // blob may come from a separate directory, so one failing never drops another.
   migrateLegacyFile('tokens.json', 'token file', report)
