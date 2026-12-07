@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.49.1 (2026-12-07)
+
+### Bug Fixes
+
+- Bump @n24q02m/hull to ^0.15.0 to drop better-sqlite3 from lockfile
+  ([#1313](https://github.com/n24q02m/email/pull/1313),
+  [`c4e19ad`](https://github.com/n24q02m/email/commit/c4e19ad7e5982eed5a5707de1ad12b8584450705))
+
+
 ## v1.49.1-beta.1 (2026-12-07)
 
 ### Bug Fixes
