@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.49.1-beta.1 (2026-12-07)
+
+### Bug Fixes
+
+- Exclude devDependencies from shrinkwrap, skip migration for non-default profile, and update hook
+  paths ([#1312](https://github.com/n24q02m/email/pull/1312),
+  [`a5cca3f`](https://github.com/n24q02m/email/commit/a5cca3f8704b41fc20f448df8ca7b53af8ca75dc))
+
+
 ## v1.49.0 (2026-12-06)
 
 ### Bug Fixes
