@@ -69,9 +69,9 @@
     "@n24q02m/hull": "^0.15.0",
     "html-to-text": "^10.0.1",
     "imapflow": "^1.7.8",
-    "mailparser": "^3.15.0",
+    "mailparser": "^3.15.2",
     "marked": "^18.4.0",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "sanitize-html": "^2.18.2",
     "smol-toml": "^1.9.1",
     "zod": "^4.6.7"
@@ -80,7 +80,7 @@
     "esbuild"
   ],
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@modelcontextprotocol/client": "^2.4.0",
     "@types/html-to-text": "^9.0.4",
     "@types/mailparser": "^3.9.0",
