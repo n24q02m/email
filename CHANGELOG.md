@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.49.3-beta.1 (2026-12-12)
+
+### Bug Fixes
+
+- Isolate email data dir for named profiles ([#1317](https://github.com/n24q02m/email/pull/1317),
+  [`a972e83`](https://github.com/n24q02m/email/commit/a972e83b3429258007f2e81f0c221610b120a5e8))
+
+
 ## v1.49.2 (2026-12-11)
 
 
