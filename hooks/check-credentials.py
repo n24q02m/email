@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """PreToolUse hook: hint when email credentials are not configured.
 
-Non-blocking hint only. The server handles the unconfigured state itself: its
-tools return instructions to set EMAIL_CREDENTIALS (or EMAIL_USER +
-EMAIL_APP_PASSWORD) or to run `email auth outlook <address>`. There is no relay
-or browser setup form.
+Non-blocking hint only. Over stdio with no credentials configured, the server
+exits fast (code 1) at startup with setup instructions; over HTTP without
+credentials, its tools return instructions to set EMAIL_CREDENTIALS (or
+EMAIL_USER + EMAIL_APP_PASSWORD), write accounts.toml, or run
+`email auth outlook <address>`. There is no relay or browser setup form.
 """
 
 import json
 import os
+import re
 import sys
 
 # Add plugins root to sys.path for shared utilities
@@ -40,9 +42,24 @@ except ImportError:
 SERVER_NAME = "email"
 CREDENTIAL_KEYS = ["EMAIL_CREDENTIALS", "CLAUDE_PLUGIN_OPTION_EMAIL_CREDENTIALS"]
 EXEMPT_SUFFIXES = ("__setup", "__help", "__config")
+_UNSAFE_PROFILE_RE = re.compile(r"[^a-zA-Z0-9._-]")
+
+
+def _resolve_profile() -> str | None:
+    profile = (
+        os.environ.get("EMAIL_PROFILE", "").strip()
+        or os.environ.get("HULL_PROFILE", "").strip()
+        or "default"
+    )
+    if profile == "." or ".." in profile or _UNSAFE_PROFILE_RE.search(profile):
+        return None
+    return profile
 
 
 def _is_configured() -> bool:
+    profile = _resolve_profile()
+    if profile is None:
+        return False
     for k in CREDENTIAL_KEYS:
         if os.environ.get(k):
             return True
@@ -53,36 +70,40 @@ def _is_configured() -> bool:
     if user and app_pw:
         return True
     home = os.path.expanduser("~")
-    n24_home = os.environ.get("N24Q02M_HOME")
+    n24_home = os.environ.get("N24Q02M_HOME", "").strip()
+    base_parts = ("email", "profiles", profile) if profile != "default" else ("email",)
     candidates = []
     for fname in ("config.json", "tokens.json", "accounts.toml"):
         if n24_home:
             candidates.extend(
                 (
-                    os.path.join(n24_home, "email", fname),
-                    f"{n24_home}/email/{fname}",
+                    os.path.join(n24_home, *base_parts, fname),
+                    f"{n24_home}/{'/'.join(base_parts)}/{fname}",
                 )
             )
         candidates.extend(
             (
-                os.path.join(home, ".n24q02m", "email", fname),
-                f"{home}/.n24q02m/email/{fname}",
+                os.path.join(home, ".n24q02m", *base_parts, fname),
+                f"{home}/.n24q02m/{'/'.join(base_parts)}/{fname}",
             )
         )
-    candidates.extend(
-        (
-            home + "/.email/tokens.json",
-            # Layout from before the data-directory rename. The server copies it into
-            # ~/.n24q02m/email/ on startup, so a not-yet-restarted install is still configured.
-            home + "/.better-email-mcp/tokens.json",
-            home + "/.config/mcp/config.enc",
-            os.path.join(home, ".config", "mcp", "config.enc"),
+    if profile == "default":
+        candidates.extend(
+            (
+                home + "/.email/tokens.json",
+                # Layout from before the data-directory rename. The server copies it into
+                # ~/.n24q02m/email/ on startup, so a not-yet-restarted install is still configured.
+                home + "/.better-email-mcp/tokens.json",
+                home + "/.config/mcp/config.enc",
+                os.path.join(home, ".config", "mcp", "config.enc"),
+            )
         )
-    )
     for p in candidates:
         if os.path.exists(p):
             return True
     return False
+
+
 def main() -> None:
     data = read_mcp_hook_input()
 
@@ -95,8 +116,8 @@ def main() -> None:
     if _is_configured():
         sys.exit(0)
 
-    # Non-blocking hint: let server handle unconfigured state
-    # (its tools return setup instructions; no relay or setup form exists)
+    # Non-blocking hint: over HTTP its tools return setup instructions; over
+    # stdio the server itself exits fast (code 1) with setup instructions.
     print(
         json.dumps(
             {
