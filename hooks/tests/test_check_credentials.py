@@ -88,6 +88,77 @@ class TestCheckCredentials(unittest.TestCase):
         mock_exists.side_effect = lambda p: p == "/custom/n24/email/config.json"
         self.assertTrue(check_credentials._is_configured())
 
+    @patch.dict(os.environ, {"EMAIL_PROFILE": "work"}, clear=True)
+    @patch("os.path.exists")
+    @patch("os.path.expanduser")
+    def test_named_profile_ignores_default_and_legacy_stores(
+        self, mock_expanduser, mock_exists
+    ):
+        mock_expanduser.return_value = "/home/user"
+        mock_exists.side_effect = lambda p: p in {
+            "/home/user/.n24q02m/email/accounts.toml",
+            "/home/user/.email/tokens.json",
+            "/home/user/.better-email-mcp/tokens.json",
+            "/home/user/.config/mcp/config.enc",
+        }
+        self.assertFalse(check_credentials._is_configured())
+
+    @patch.dict(os.environ, {"EMAIL_PROFILE": "work"}, clear=True)
+    @patch("os.path.exists")
+    @patch("os.path.expanduser")
+    def test_named_profile_configured_in_profile_store(
+        self, mock_expanduser, mock_exists
+    ):
+        mock_expanduser.return_value = "/home/user"
+        mock_exists.side_effect = (
+            lambda p: p == "/home/user/.n24q02m/email/profiles/work/accounts.toml"
+        )
+        self.assertTrue(check_credentials._is_configured())
+
+    @patch.dict(
+        os.environ,
+        {"N24Q02M_HOME": "/custom/n24", "EMAIL_PROFILE": "work"},
+        clear=True,
+    )
+    @patch("os.path.exists")
+    def test_named_profile_with_n24q02m_home_env(self, mock_exists):
+        mock_exists.side_effect = lambda p: p == "/custom/n24/email/config.json"
+        self.assertFalse(check_credentials._is_configured())
+
+        mock_exists.side_effect = (
+            lambda p: p == "/custom/n24/email/profiles/work/config.json"
+        )
+        self.assertTrue(check_credentials._is_configured())
+
+    @patch.dict(os.environ, {"HULL_PROFILE": "staging"}, clear=True)
+    @patch("os.path.exists")
+    @patch("os.path.expanduser")
+    def test_hull_profile_fallback_and_email_profile_precedence(
+        self, mock_expanduser, mock_exists
+    ):
+        mock_expanduser.return_value = "/home/user"
+        mock_exists.side_effect = (
+            lambda p: p == "/home/user/.n24q02m/email/profiles/staging/accounts.toml"
+        )
+        self.assertTrue(check_credentials._is_configured())
+
+        with patch.dict(
+            os.environ,
+            {"HULL_PROFILE": "staging", "EMAIL_PROFILE": "work"},
+            clear=True,
+        ):
+            self.assertFalse(check_credentials._is_configured())
+
+    @patch("os.path.exists", return_value=True)
+    def test_invalid_profile_fails_closed(self, _mock_exists):
+        for bad_profile in ("../escape", ".", "bad/slash"):
+            with patch.dict(
+                os.environ,
+                {"EMAIL_PROFILE": bad_profile, "EMAIL_CREDENTIALS": "some_creds"},
+                clear=True,
+            ):
+                self.assertFalse(check_credentials._is_configured(), bad_profile)
+
     @patch.dict(os.environ, {}, clear=True)
     @patch("os.path.exists")
     def test_not_configured(self, mock_exists):
