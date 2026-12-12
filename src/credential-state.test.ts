@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -214,6 +214,40 @@ describe('credential-state', () => {
 
         await expect(mod.resolveCredentialState()).rejects.toMatchObject({ code: 'ACCOUNTS_FILE_INVALID' })
       } finally {
+        await rm(dir, { recursive: true, force: true })
+      }
+    })
+
+    it('skips default accounts.toml and legacy config.enc when a named profile is active', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'email-state-profile-'))
+      const savedN24Home = process.env.N24Q02M_HOME
+      const savedProfile = process.env.EMAIL_PROFILE
+      try {
+        const defaultDir = join(dir, 'email')
+        await mkdir(defaultDir, { recursive: true })
+        await writeFile(
+          join(defaultDir, 'accounts.toml'),
+          '[accounts.def]\nemail = "def@gmail.com"\npassword = "p"\n',
+          'utf8'
+        )
+        process.env.EMAIL_ACCOUNTS_FILE = ''
+        process.env.N24Q02M_HOME = dir
+        process.env.EMAIL_PROFILE = 'testprof'
+        vi.mocked(resolveConfig).mockResolvedValue({
+          config: { EMAIL_CREDENTIALS: 'legacy@gmail.com:pw' },
+          source: 'file'
+        } as any)
+        vi.mocked(loadOutlookEmails).mockResolvedValue([])
+
+        const result = await mod.resolveCredentialState()
+
+        expect(result).toBe('awaiting_setup')
+        expect(resolveConfig).not.toHaveBeenCalled()
+      } finally {
+        if (savedN24Home === undefined) delete process.env.N24Q02M_HOME
+        else process.env.N24Q02M_HOME = savedN24Home
+        if (savedProfile === undefined) delete process.env.EMAIL_PROFILE
+        else process.env.EMAIL_PROFILE = savedProfile
         await rm(dir, { recursive: true, force: true })
       }
     })

@@ -486,4 +486,27 @@ describe('loadConfig with an accounts file', () => {
     const nsAccounts = await runAsNamespace('alice', () => loadCallerConfig())
     expect(nsAccounts.map((a) => [a.email, a.password])).toEqual([['ns@gmail.com', nsVal]])
   })
+
+  it('does not leak default accounts.toml or accounts.enc into a named profile', async () => {
+    vi.stubEnv('EMAIL_ACCOUNTS_FILE', '')
+    vi.stubEnv('EMAIL_DATA_DIR', dir)
+    const defaultDir = join(dir, '.n24q02m', 'email')
+    await mkdir(defaultDir, { recursive: true })
+    await writeFile(join(defaultDir, 'accounts.toml'), '[accounts.def]\nemail = "def@gmail.com"\npassword = "p"\n')
+    await sealAccountsFile(
+      '[accounts.def]\nemail = "def@gmail.com"\npassword = "p"\n',
+      join(defaultDir, 'accounts.enc')
+    )
+
+    vi.stubEnv('EMAIL_PROFILE', 'testprof')
+    expect(await discoverAccountsFile(process.env, dir)).toBeNull()
+    expect(await loadConfig()).toEqual([])
+
+    const profileToml = join(resolveDataDir(process.env, dir), 'accounts.toml')
+    await mkdir(join(resolveDataDir(process.env, dir)), { recursive: true })
+    await writeFile(profileToml, '[accounts.prof]\nemail = "prof@gmail.com"\npassword = "p2"\n', 'utf8')
+    expect(await discoverAccountsFile(process.env, dir)).toEqual({ path: profileToml, explicit: false })
+    const profAccounts = await loadConfig()
+    expect(profAccounts.map((a) => a.email)).toEqual(['prof@gmail.com'])
+  })
 })

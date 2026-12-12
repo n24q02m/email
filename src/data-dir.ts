@@ -4,9 +4,11 @@
  * hostile value cannot walk out of the base).
  *
  * Layout: everything this server persists lives under `<base>/.n24q02m/email/`
- * (`tokens.json` for the saved Outlook grants, `accounts.toml` for mailbox
- * accounts, plus the `config.json` hull's per-plugin credential store writes
- * for the CLI built-ins; `profiles/<profile>/config.json` for named profiles).
+ * for the default profile (`tokens.json` for saved Outlook grants, `accounts.toml`
+ * for mailbox accounts, `.secret` for encryption, plus the `config.json` hull's
+ * per-plugin credential store writes for CLI built-ins), and under
+ * `<base>/.n24q02m/email/profiles/<profile>/` for named profiles (`EMAIL_PROFILE`
+ * / `HULL_PROFILE` / `--profile`).
  * The directory name is `dataDirName(STORE_PLUGIN)` from `@n24q02m/hull/storage`.
  * Earlier releases wrote `<base>/.email/` or `<base>/.better-email-mcp/`;
  * src/data-dir-migration.ts copies them forward on startup, so saved tokens
@@ -24,7 +26,7 @@
 
 import { homedir } from 'node:os'
 import { isAbsolute, join, resolve, sep } from 'node:path'
-import { dataDirName } from '@n24q02m/hull/storage'
+import { dataDirName, resolveProfile } from '@n24q02m/hull/storage'
 
 /** Env var that replaces the base directory. */
 export const DATA_DIR_ENV = 'EMAIL_DATA_DIR'
@@ -76,8 +78,8 @@ export function resolveBaseDir(env: NodeJS.ProcessEnv = process.env, home: strin
   return target
 }
 
-/** Absolute directory holding this server's own files (`tokens.json`, `accounts.toml`). */
-export function resolveDataDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+/** Unprofiled plugin root directory under `EMAIL_DATA_DIR`, `N24Q02M_HOME`, XDG, or `$HOME`. */
+function resolveBaseDataDir(env: NodeJS.ProcessEnv, home: string): string {
   if (env[DATA_DIR_ENV]?.trim()) {
     return join(resolveBaseDir(env, home), DATA_DIR_NAME)
   }
@@ -91,4 +93,16 @@ export function resolveDataDir(env: NodeJS.ProcessEnv = process.env, home: strin
     if (xdg) return join(resolve(xdg), 'n24q02m', STORE_PLUGIN)
   }
   return join(resolve(home), DATA_DIR_NAME)
+}
+
+/**
+ * Absolute directory holding this server's own files (`tokens.json`, `accounts.toml`).
+ *
+ * Named profiles (`EMAIL_PROFILE` / `HULL_PROFILE` / CLI `--profile`) are isolated under
+ * `<base>/profiles/<profile>/`; the `default` profile uses `<base>/` directly.
+ */
+export function resolveDataDir(env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string {
+  const base = resolveBaseDataDir(env, home)
+  const profile = resolveProfile(STORE_PLUGIN, undefined, env)
+  return profile === 'default' ? base : join(base, 'profiles', profile)
 }
