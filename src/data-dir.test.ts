@@ -68,4 +68,26 @@ describe('resolveDataDir', () => {
       join(explicitData, DATA_DIR_NAME)
     )
   })
+
+  it('isolates named profiles under profiles/<profile> while keeping default at root', () => {
+    const customRoot = resolve('/', 'srv', 'n24q02m-state')
+    const xdgRoot = resolve('/', 'srv', 'xdg-config')
+    const explicitData = resolve('/', 'srv', 'mail')
+
+    expect(resolveDataDir({ EMAIL_PROFILE: 'work' }, HOME)).toBe(join(HOME, DATA_DIR_NAME, 'profiles', 'work'))
+    expect(resolveDataDir({ N24Q02M_HOME: customRoot, EMAIL_PROFILE: 'work' }, HOME)).toBe(
+      join(customRoot, 'email', 'profiles', 'work')
+    )
+    expect(resolveDataDir({ [DATA_DIR_ENV]: explicitData, EMAIL_PROFILE: 'work' }, HOME)).toBe(
+      join(explicitData, DATA_DIR_NAME, 'profiles', 'work')
+    )
+    expect(resolveDataDir({ N24Q02M_USE_XDG: '1', XDG_CONFIG_HOME: xdgRoot, HULL_PROFILE: 'staging' }, HOME)).toBe(
+      join(xdgRoot, 'n24q02m', 'email', 'profiles', 'staging')
+    )
+    expect(resolveDataDir({ EMAIL_PROFILE: 'work', HULL_PROFILE: 'staging' }, HOME)).toBe(
+      join(HOME, DATA_DIR_NAME, 'profiles', 'work')
+    )
+    expect(resolveDataDir({ EMAIL_PROFILE: 'default' }, HOME)).toBe(join(HOME, DATA_DIR_NAME))
+    expect(() => resolveDataDir({ EMAIL_PROFILE: '../escape' }, HOME)).toThrow(/Invalid profile/)
+  })
 })

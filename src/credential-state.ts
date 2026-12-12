@@ -7,7 +7,8 @@
  * the `email auth` CLI.
  */
 
-import { deleteConfig, resolveConfig } from '@n24q02m/hull/storage'
+import { deleteConfig, resolveConfig, resolveProfile } from '@n24q02m/hull/storage'
+import { STORE_PLUGIN } from './data-dir.js'
 import { discoverAccountsFile, readAccountsFile } from './tools/helpers/accounts-file.js'
 import { loadOutlookEmails } from './tools/helpers/oauth2.js'
 
@@ -84,16 +85,18 @@ export async function resolveCredentialState(): Promise<CredentialState> {
     return state
   }
 
-  try {
-    const result = await resolveConfig(CONFIG_NAMESPACE, REQUIRED_FIELDS)
-    if (result.config !== null) {
-      process.env.EMAIL_CREDENTIALS = legacyCredentials(result.config)
-      console.error(`Email config loaded from ${result.source}`)
-      state = 'configured'
-      return state
+  if (resolveProfile(STORE_PLUGIN) === 'default') {
+    try {
+      const result = await resolveConfig(CONFIG_NAMESPACE, REQUIRED_FIELDS)
+      if (result.config !== null) {
+        process.env.EMAIL_CREDENTIALS = legacyCredentials(result.config)
+        console.error(`Email config loaded from ${result.source}`)
+        state = 'configured'
+        return state
+      }
+    } catch {
+      // Config read failed, continue
     }
-  } catch {
-    // Config read failed, continue
   }
 
   try {
