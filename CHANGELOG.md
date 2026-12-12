@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.49.3-beta.2 (2026-12-12)
+
+### Bug Fixes
+
+- Isolate named profiles in email credentials hook
+  ([#1318](https://github.com/n24q02m/email/pull/1318),
+  [`eedd660`](https://github.com/n24q02m/email/commit/eedd6603cbf5d0782e1d98d90480d7b50c00538d))
+
+
 ## v1.49.3-beta.1 (2026-12-12)
 
 ### Bug Fixes
