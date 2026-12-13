@@ -36,7 +36,7 @@ describe('refuseInDraftOnly', () => {
 
   it('lets every other action through', () => {
     vi.stubEnv(DRAFT_ONLY_ENV, '1')
-    for (const action of ['search', 'read', 'mark_read', 'flag', 'new', 'reply', 'forward']) {
+    for (const action of ['search', 'read', 'mark_read', 'flag', 'new', 'reply', 'forward', 'draft']) {
       expect(() => refuseInDraftOnly('messages', action)).not.toThrow()
     }
     expect(() => refuseInDraftOnly('config', 'status')).not.toThrow()
@@ -47,11 +47,11 @@ describe('restrictTool', () => {
   const messagesTool = {
     name: 'messages',
     description:
-      'Mail.\n\nActions:\n- search (-> account)\n- move (account, uid, destination)\n- archive / trash (account, uid)\n- new (account, to -> cc, draft)',
+      'Mail.\n\nActions:\n- search (-> account)\n- move (account, uid, destination)\n- archive / trash (account, uid)\n- new (account, to -> cc, draft)\n- draft (account, to, subject, body -> uid, folder, from, cc, bcc, attachments)',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['search', 'move', 'archive', 'trash', 'new'] },
+        action: { type: 'string', enum: ['search', 'move', 'archive', 'trash', 'new', 'draft'] },
         destination: { type: 'string' },
         draft: { type: 'boolean' },
         uid: { type: 'number' }
@@ -61,20 +61,23 @@ describe('restrictTool', () => {
 
   it('drops refused actions from the enum, the description and their params', () => {
     const tool = restrictTool(messagesTool)
-    expect(tool.inputSchema.properties.action.enum).toEqual(['search', 'new'])
+    expect(tool.inputSchema.properties.action.enum).toEqual(['search', 'new', 'draft'])
     expect(tool.inputSchema.properties.destination).toBeUndefined()
     expect(tool.inputSchema.properties.draft).toBeUndefined() // every outbound message is a draft anyway
     expect(tool.description).toContain('- new (account, to -> cc)')
     expect(tool.inputSchema.properties.uid).toBeDefined()
     expect(tool.description).toContain('- search (')
     expect(tool.description).toContain('- new (')
+    expect(tool.description).toContain(
+      '- draft (account, to, subject, body -> uid, folder, from, cc, bcc, attachments)'
+    )
     expect(tool.description).not.toMatch(/- (move|archive|trash)/)
     expect(tool.description).toContain('DRAFT-ONLY MODE')
   })
 
   it('leaves the original definition untouched and other tools as they are', () => {
     restrictTool(messagesTool)
-    expect(messagesTool.inputSchema.properties.action.enum).toHaveLength(5)
+    expect(messagesTool.inputSchema.properties.action.enum).toHaveLength(6)
     const other = { name: 'folders', description: 'x', inputSchema: { properties: {} } }
     expect(restrictTool(other)).toBe(other)
   })

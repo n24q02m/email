@@ -1,7 +1,7 @@
 # Messages Tool - Full Documentation
 
 ## Overview
-Email messages: search, read, mark_read, mark_unread, flag, unflag, move, archive, trash, new, reply, forward.
+Email messages: search, read, mark_read, mark_unread, flag, unflag, move, archive, trash, new, reply, forward, draft.
 
 ## Important
 - **read** returns a bounded body preview by default (4000 characters, HTML stripped for LLM token savings); the truncated text ends with an explicit `[Truncated: showing N of M characters ...]` marker and the response adds `body_truncated`, `body_char_count`, `body_limit`, and `body_truncation_hint`
@@ -122,6 +122,15 @@ Reply to an email. Reads the original email to set threading headers and auto-de
 Forward an email. The original body is appended with a separator.
 ```json
 {"action": "forward", "account": "user@gmail.com", "to": "colleague@example.com", "body": "FYI, see below.", "uid": 12345}
+```
+
+### draft
+Compose an email and save it directly to the Drafts folder without sending. Pass `uid` to compose a threaded reply draft.
+```json
+{"action": "draft", "account": "user@gmail.com", "to": "a@example.com", "subject": "Proposal", "body": "Draft for review."}
+```
+```json
+{"action": "draft", "account": "user@gmail.com", "uid": 12345, "body": "Reply draft for review."}
 ```
 
 - `action` - Action to perform (required); `search` fans out over the enabled accounts and one failing account does not hide the others' results

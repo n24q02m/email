@@ -493,6 +493,13 @@ describe('messages - outbound actions', () => {
       uid: 42,
       to: 'recipient@test.com',
       body: 'Forward body'
+    },
+    {
+      action: 'draft',
+      account: 'user1@gmail.com',
+      to: 'recipient@test.com',
+      subject: 'Draft',
+      body: 'Draft body'
     }
   ])('routes $action to the internal SMTP implementation', async (input) => {
     mockSend.mockResolvedValue({ action: input.action, success: true })

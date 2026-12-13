@@ -797,6 +797,75 @@ describe('send - draft param', () => {
     expect(mockResolveDraftsFolder).not.toHaveBeenCalled()
     expect(result.saved_to_drafts).toBeUndefined()
   })
+
+  it('saves a new draft when action is draft without calling SMTP delivery', async () => {
+    mockSendNewEmail.mockResolvedValue({
+      success: true,
+      message_id: '<action-draft@icloud.com>',
+      raw: Buffer.from('raw-draft')
+    })
+
+    const result = await send(icloudAccounts, {
+      action: 'draft',
+      account: 'user1@icloud.com',
+      to: 'r@test.com',
+      subject: 'Draft Action',
+      body: 'Body text'
+    })
+
+    expect(mockSendNewEmail).toHaveBeenCalledWith(
+      icloudAccounts[0],
+      expect.objectContaining({ to: 'r@test.com', subject: 'Draft Action' }),
+      false
+    )
+    expect(mockAppendToFolder).toHaveBeenCalledWith(icloudAccounts[0], 'Drafts', expect.any(Buffer), [
+      '\\Draft',
+      '\\Seen'
+    ])
+    expect(result).toMatchObject({
+      action: 'draft',
+      sent: false,
+      saved_to_drafts: true,
+      drafts_folder: 'Drafts'
+    })
+  })
+
+  it('saves a threaded reply draft when action is draft and uid is provided', async () => {
+    mockReadEmail.mockResolvedValue({
+      uid: 42,
+      message_id: '<orig42@test>',
+      references: '',
+      subject: 'Question',
+      from: 'sender@test.com',
+      body_text: 'orig'
+    } as any)
+    mockReplyToEmail.mockResolvedValue({
+      success: true,
+      message_id: '<reply-draft@icloud.com>',
+      raw: Buffer.from('reply-raw')
+    })
+
+    const result = await send(icloudAccounts, {
+      action: 'draft',
+      account: 'user1@icloud.com',
+      uid: 42,
+      body: 'Draft reply'
+    })
+
+    expect(mockReplyToEmail).toHaveBeenCalledWith(
+      icloudAccounts[0],
+      expect.objectContaining({ in_reply_to: '<orig42@test>' }),
+      false
+    )
+    expect(result).toMatchObject({
+      action: 'draft',
+      to: 'sender@test.com',
+      in_reply_to: '<orig42@test>',
+      sent: false,
+      saved_to_drafts: true,
+      drafts_folder: 'Drafts'
+    })
+  })
 })
 
 // ============================================================================

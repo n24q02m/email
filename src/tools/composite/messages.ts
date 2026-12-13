@@ -72,6 +72,7 @@ export async function messages(accounts: AccountConfig[], input: MessagesInput):
       case 'new':
       case 'reply':
       case 'forward':
+      case 'draft':
         return await send(accounts, input as unknown as SendInput)
 
       case 'search':
@@ -104,7 +105,7 @@ export async function messages(accounts: AccountConfig[], input: MessagesInput):
       default:
         throw createUnknownActionError(
           input.action,
-          'new, reply, forward, search, read, mark_read, mark_unread, flag, unflag, move, archive, trash'
+          'new, reply, forward, draft, search, read, mark_read, mark_unread, flag, unflag, move, archive, trash'
         )
     }
   })()

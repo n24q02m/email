@@ -39,9 +39,9 @@ async function saveToSent(account: AccountConfig, result: SendResult): Promise<b
   }
 }
 
-/** Save instead of send: asked for with `draft: true`, or forced by draft-only mode. */
+/** Save instead of send: asked for with `action: 'draft'`, `draft: true`, or forced by draft-only mode. */
 function asDraft(input: SendInput): boolean {
-  return input.draft === true || isDraftOnly()
+  return input.action === 'draft' || input.draft === true || isDraftOnly()
 }
 
 /**
@@ -60,7 +60,7 @@ async function finish(account: AccountConfig, result: SendResult, draft: boolean
 }
 
 export interface SendInput {
-  action: 'new' | 'reply' | 'forward'
+  action: 'new' | 'reply' | 'forward' | 'draft'
 
   // Sender: optional while exactly one account is configured; required with
   // several, where omitting it is an ACCOUNT_REQUIRED rejection naming them all.
@@ -117,8 +117,11 @@ export async function send(accounts: AccountConfig[], input: SendInput): Promise
       case 'forward':
         return await handleForward(accounts, input)
 
+      case 'draft':
+        return await handleDraft(accounts, input)
+
       default:
-        throw createUnknownActionError(input.action, 'new, reply, forward')
+        throw createUnknownActionError(input.action, 'new, reply, forward, draft')
     }
   })()
 }
@@ -152,7 +155,7 @@ async function handleNew(accounts: AccountConfig[], input: SendInput): Promise<a
   )
 
   return {
-    action: 'new',
+    action: input.action === 'draft' ? 'draft' : 'new',
     from: sender.address,
     to: input.to,
     subject: input.subject,
@@ -213,7 +216,7 @@ async function handleReply(accounts: AccountConfig[], input: SendInput): Promise
   )
 
   return {
-    action: 'reply',
+    action: input.action === 'draft' ? 'draft' : 'reply',
     from: sender.address,
     to: replyTo,
     subject: replySubject(input.subject || original.subject),
@@ -222,6 +225,17 @@ async function handleReply(accounts: AccountConfig[], input: SendInput): Promise
     message_id: result.message_id,
     ...(await finish(account, result, asDraft(input)))
   }
+}
+
+/**
+ * Compose a message and save it directly to the account's Drafts folder.
+ * Passes `uid` to create a threaded reply draft, otherwise creates a new draft.
+ */
+async function handleDraft(accounts: AccountConfig[], input: SendInput): Promise<any> {
+  if (input.uid !== undefined) {
+    return await handleReply(accounts, input)
+  }
+  return await handleNew(accounts, input)
 }
 
 /**
