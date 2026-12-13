@@ -139,7 +139,7 @@ Each tool keeps its MCP name and actions; its JSON-Schema properties become `--f
 
 | Command | Actions | Example |
 |:--------|:--------|:--------|
-| `email messages <action>` | `search`, `read`, `mark_read`, `mark_unread`, `flag`, `unflag`, `move`, `archive`, `trash`, `new`, `reply`, `forward` | `email messages search --query "UNREAD FROM boss@company.com" --limit 5 --json` |
+| `email messages <action>` | `search`, `read`, `mark_read`, `mark_unread`, `flag`, `unflag`, `move`, `archive`, `trash`, `new`, `draft`, `reply`, `forward` | `email messages search --query "UNREAD FROM boss@company.com" --limit 5 --json` |
 | `email folders <action>` | `list`, `status` | `email folders list --account user@gmail.com` |
 | `email attachments <action>` | `list`, `download` | `email attachments download --account user@gmail.com --uid 42 --filename invoice.pdf --json` |
 | `email config-tool <action>` | `status`, `setup_status`, `setup_start`, `setup_reset`, `setup_complete`, `set`, `cache_clear` | `email config-tool cache_clear --json` |
@@ -213,7 +213,7 @@ surface. The old name is removed directly; there is no compatibility alias.
 
 | Tool | Actions | Description |
 |:-----|:--------|:------------|
-| `messages` | `search`, `read`, `mark_read`, `mark_unread`, `flag`, `unflag`, `move`, `archive`, `trash`, `new`, `reply`, `forward` | Search, read, organize, compose, reply to, and forward emails |
+| `messages` | `search`, `read`, `mark_read`, `mark_unread`, `flag`, `unflag`, `move`, `archive`, `trash`, `new`, `draft`, `reply`, `forward` | Search, read, organize, compose, draft, reply to, and forward emails |
 | `folders` | `list`, `status` | List mailbox folders or read targeted IMAP STATUS metadata |
 | `attachments` | `list`, `download` | List and download email attachments |
 | `config` | `status`, `setup_status`, `setup_start`, `setup_reset`, `setup_complete`, `set`, `cache_clear` | Credential status and setup guidance, reset, re-resolve, cache clear |
