@@ -62,9 +62,11 @@ mcp-name: io.github.n24q02m/email
 
 
 
-<a href="https://glama.ai/mcp/servers/n24q02m/better-email-mcp">
-  <img width="380" height="200" src="https://glama.ai/mcp/servers/n24q02m/better-email-mcp/badge" alt="Better Email MCP server" />
+<a href="https://glama.ai/mcp/servers/n24q02m/email">
+  <img width="380" height="200" src="https://glama.ai/mcp/servers/n24q02m/email/badge" alt="Better Email MCP server" />
 </a>
+
+![email CLI demo](assets/demo.gif)
 
 ## Features
 
