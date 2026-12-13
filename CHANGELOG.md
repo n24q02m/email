@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.51.0 (2026-12-13)
+
+### Features
+
+- Embed demo gif and update Glama badge to canonical slug
+  ([#1322](https://github.com/n24q02m/email/pull/1322),
+  [`4b53d2d`](https://github.com/n24q02m/email/commit/4b53d2d6989a8af91c4f97526accd99a17d3674d))
+
+
 ## v1.50.0 (2026-12-13)
 
 
