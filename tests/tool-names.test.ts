@@ -40,7 +40,8 @@ const EXPECTED_MESSAGE_ACTIONS = [
   'trash',
   'new',
   'reply',
-  'forward'
+  'forward',
+  'draft'
 ]
 const EXPECTED_FOLDER_ACTIONS = ['list', 'status']
 const EXPECTED_HELP_TOPICS = ['messages', 'folders', 'attachments', 'config', 'help']
