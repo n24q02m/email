@@ -3,8 +3,9 @@
  *
  * Transport selection (default flipped 2026-05-01 per spec
  * 2026-05-01-stdio-pure-http-multiuser.md §5.2.1):
- *  - stdio (DEFAULT): MCP SDK StdioServerTransport directly. Requires
- *    EMAIL_PROVIDER + EMAIL_USER + EMAIL_APP_PASSWORD env vars.
+ *  - stdio (DEFAULT): MCP SDK StdioServerTransport directly. Accepts
+ *    accounts.toml, EMAIL_CREDENTIALS, EMAIL_USER + EMAIL_APP_PASSWORD, or
+ *    saved Outlook OAuth2 tokens (`email auth outlook`).
  *  - http: Opt-in via `--http`, `MCP_TRANSPORT=http`, or `TRANSPORT_MODE=http`.
  *    Streamable HTTP; auth via MCP_AUTH_MODE: multi (hull users.toml, per-namespace
  *    accounts), token (MCP_AUTH_TOKEN_HASH / EMAIL_MCP_TOKEN_HASH) or loopback no-auth
@@ -19,7 +20,6 @@ import { StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { attachSkillsProvider } from '@n24q02m/hull'
 import { resolveCredentialState } from './credential-state.js'
 import { resolveSkillsDir } from './skills-dir.js'
-import { discoverAccountsFile } from './tools/helpers/accounts-file.js'
 import { loadConfig } from './tools/helpers/config.js'
 import { registerTools } from './tools/registry.js'
 
@@ -62,22 +62,22 @@ export async function initServer() {
     return
   }
 
-  // Default: stdio mode. credential-state.ts:loadCredsFromEnv accepts ANY of:
-  //   (a) EMAIL_ACCOUNTS_FILE (or <data dir>/accounts.toml) -- multi-account,
-  //   (b) EMAIL_CREDENTIALS directly ("user:app-password" or multi-account
-  //       "user1:pass1,user2:pass2"), OR
-  //   (c) EMAIL_USER + EMAIL_APP_PASSWORD pair (merged into EMAIL_CREDENTIALS at boot).
-  // Match handler to loader semantics.
-  const hasAccountsFile = (await discoverAccountsFile()) !== null
-  const hasCredentials = !!process.env.EMAIL_CREDENTIALS
-  const hasUserAppPair = !!(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD)
-  if (!hasAccountsFile && !hasCredentials && !hasUserAppPair) {
+  // Default: stdio mode. Resolve credential state first so all supported
+  // sources work uniformly:
+  //   (a) EMAIL_ACCOUNTS_FILE / <data dir>/accounts.toml,
+  //   (b) EMAIL_CREDENTIALS ("user:app-password" or multi-account),
+  //   (c) EMAIL_USER + EMAIL_APP_PASSWORD pair,
+  //   (d) Legacy encrypted config, OR
+  //   (e) Saved Outlook OAuth2 tokens from `email auth outlook`.
+  const credState = await resolveCredentialState()
+  if (credState !== 'configured') {
     const msg = `[${SERVER_NAME}] Missing required env vars for stdio mode.
 
 stdio mode reads credentials from ANY of:
   - EMAIL_ACCOUNTS_FILE (an accounts.toml, or <data dir>/accounts.toml by default),
-  - EMAIL_CREDENTIALS (combined "user:app-password" or "user1:pass1,user2:pass2"), OR
-  - EMAIL_USER + EMAIL_APP_PASSWORD pair (merged at boot)
+  - EMAIL_CREDENTIALS (combined "user:app-password" or "user1:pass1,user2:pass2"),
+  - EMAIL_USER + EMAIL_APP_PASSWORD pair (merged at boot), OR
+  - Saved Outlook OAuth2 tokens (run: email auth outlook <address>)
 
 Options:
   1. Set env in plugin config:
@@ -86,6 +86,7 @@ Options:
      {"command": "npx", "args": [...], "env": {"EMAIL_ACCOUNTS_FILE": "/path/to/accounts.toml"}}
      OR
      {"command": "npx", "args": [...], "env": {"EMAIL_USER": "...", "EMAIL_APP_PASSWORD": "..."}}
+     OR run once: email auth outlook <address>
 
   2. Switch to HTTP mode with a shared bearer token: set MCP_AUTH_TOKEN_HASH (mint with: printf '%s' "$TOKEN" | email token hash), or run: email auth outlook <address>
 
@@ -96,7 +97,6 @@ Documentation: https://docs.n24q02m.com/servers/email/
   }
 
   // Direct MCP SDK stdio transport (no daemon proxy hop).
-  await resolveCredentialState()
   const accounts = await loadConfig()
   const server = new McpServer(
     { name: SERVER_NAME, version: getVersion() },
