@@ -2,6 +2,21 @@
 
 <!-- version list -->
 
+## v1.50.0-beta.1 (2026-12-13)
+
+### Bug Fixes
+
+- Include draft in tool-names test expectations
+  ([#1321](https://github.com/n24q02m/email/pull/1321),
+  [`f760d77`](https://github.com/n24q02m/email/commit/f760d77a2f382b45df9d729dd64649b0e09b0443))
+
+### Features
+
+- Add multi-source status command and messages draft action
+  ([#1321](https://github.com/n24q02m/email/pull/1321),
+  [`f760d77`](https://github.com/n24q02m/email/commit/f760d77a2f382b45df9d729dd64649b0e09b0443))
+
+
 ## v1.49.4 (2026-12-13)
 
 
