@@ -517,7 +517,7 @@ export function printCliHelp(programName = PROGRAM): void {
     `  ${'auth [outlook] <email>'.padEnd(30)}Outlook/Hotmail/Live OAuth2 device-code sign-in`,
     `  ${'logout [<email>]'.padEnd(30)}clear stored Outlook token(s)`,
     `  ${'config status|delete'.padEnd(30)}stored credential file (hull built-in; delete needs --yes)`,
-    `  ${'status'.padEnd(30)}alias of \`config status\``,
+    `  ${'status'.padEnd(30)}show active credential and account status (all sources)`,
     `  ${'doctor'.padEnd(30)}runtime and credential health checks`,
     `  ${'token'.padEnd(30)}HTTP bearer-token helpers`,
     '',

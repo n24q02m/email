@@ -31,9 +31,12 @@ describe('describeSensitiveOperation', () => {
     expect(describeSensitiveOperation('messages', { action: 'read', uid: 1 }, false)).toBeNull()
   })
 
-  it('skips elicitation for draft sends or draft-only mode', () => {
+  it('skips elicitation for draft sends, action: draft, or draft-only mode', () => {
     expect(
       describeSensitiveOperation('messages', { action: 'new', to: 'a@b.com', body: 'hello', draft: true }, false)
+    ).toBeNull()
+    expect(
+      describeSensitiveOperation('messages', { action: 'draft', to: 'a@b.com', subject: 'Hi', body: 'hello' }, false)
     ).toBeNull()
     expect(describeSensitiveOperation('messages', { action: 'new', to: 'a@b.com', body: 'hello' }, true)).toBeNull()
   })

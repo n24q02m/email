@@ -15,6 +15,7 @@ import { runAuth, runLogout } from '../src/auth-cli.js'
 import { STORE_PLUGIN } from '../src/data-dir.js'
 import { migrateLegacyData } from '../src/data-dir-migration.js'
 import { getVersion, initServer } from '../src/init-server.js'
+import { runStatus } from '../src/status-cli.js'
 import { printCliHelp, toolCliHandlers } from '../src/tool-cli.js'
 
 const SERVER_NAME = 'email'
@@ -118,6 +119,7 @@ void (async () => {
         await runLogout()
         return 0
       },
+      status: async (argv) => runStatus(argv),
       ...toolCliHandlers()
     }
   })(rest)
