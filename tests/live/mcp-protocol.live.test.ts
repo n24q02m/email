@@ -11,7 +11,9 @@
  */
 
 import { spawn } from 'node:child_process'
-import { resolve } from 'node:path'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -164,28 +166,48 @@ describe.skipIf(!EMAIL_CREDS)('MCP Protocol - Live Server (stdio)', () => {
 
 describe('stdio mode without credentials', () => {
   it('exits with actionable guidance instead of starting a server nobody can use', async () => {
-    const { code, stderr } = await new Promise<{ code: number | null; stderr: string }>((done, fail) => {
-      // Strip both credential shapes so the run is unconfigured regardless of
-      // what the developer has exported locally.
-      const { EMAIL_CREDENTIALS, EMAIL_USER, EMAIL_APP_PASSWORD, ...rest } = process.env
-      const proc = spawn(process.execPath, [resolve(import.meta.dirname, '../../bin/cli.mjs')], {
-        cwd: resolve(import.meta.dirname, '../..'),
-        env: { ...rest, NODE_ENV: 'test' },
-        stdio: ['ignore', 'pipe', 'pipe']
+    const emptyDataDir = mkdtempSync(join(tmpdir(), 'email-live-nocreds-'))
+    try {
+      const { code, stderr } = await new Promise<{ code: number | null; stderr: string }>((done, fail) => {
+        // Strip ambient credential envs and isolate the data dir so saved
+        // accounts.toml / config.enc / OAuth2 tokens on the host cannot mask the unconfigured path.
+        const {
+          EMAIL_CREDENTIALS,
+          EMAIL_USER,
+          EMAIL_APP_PASSWORD,
+          EMAIL_ACCOUNTS_FILE,
+          EMAIL_DATA_DIR,
+          N24Q02M_HOME,
+          ...rest
+        } = process.env
+        const proc = spawn(process.execPath, [resolve(import.meta.dirname, '../../bin/cli.mjs')], {
+          cwd: resolve(import.meta.dirname, '../..'),
+          env: {
+            ...rest,
+            NODE_ENV: 'test',
+            EMAIL_ACCOUNTS_FILE: 'off',
+            EMAIL_DATA_DIR: emptyDataDir,
+            N24Q02M_HOME: emptyDataDir
+          },
+          stdio: ['ignore', 'pipe', 'pipe']
+        })
+        let err = ''
+        proc.stderr.on('data', (chunk: Buffer) => {
+          err += chunk.toString('utf8')
+        })
+        proc.once('error', fail)
+        proc.once('exit', (exitCode) => done({ code: exitCode, stderr: err }))
       })
-      let err = ''
-      proc.stderr.on('data', (chunk: Buffer) => {
-        err += chunk.toString('utf8')
-      })
-      proc.once('error', fail)
-      proc.once('exit', (exitCode) => done({ code: exitCode, stderr: err }))
-    })
 
-    expect(code).toBe(1)
-    expect(stderr).toContain('Missing required env vars for stdio mode')
-    expect(stderr).toContain('EMAIL_CREDENTIALS')
-    expect(stderr).toContain('EMAIL_APP_PASSWORD')
-    // The alternative path must stay discoverable: HTTP mode needs no env creds.
-    expect(stderr).toContain('HTTP mode')
+      expect(code).toBe(1)
+      expect(stderr).toContain('Missing required env vars for stdio mode')
+      expect(stderr).toContain('EMAIL_CREDENTIALS')
+      expect(stderr).toContain('EMAIL_APP_PASSWORD')
+      expect(stderr).toContain('email auth outlook')
+      // The alternative path must stay discoverable: HTTP mode needs no env creds.
+      expect(stderr).toContain('HTTP mode')
+    } finally {
+      rmSync(emptyDataDir, { recursive: true, force: true })
+    }
   }, 30_000)
 })

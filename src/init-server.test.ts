@@ -13,7 +13,6 @@ const attachSkillsProviderMock = vi.fn().mockResolvedValue({ attach: vi.fn(), en
 const registerToolsMock = vi.fn()
 const resolveCredentialStateMock = vi.fn().mockResolvedValue('configured')
 const loadConfigMock = vi.fn().mockResolvedValue([])
-const discoverAccountsFileMock = vi.fn().mockResolvedValue(null)
 
 vi.mock('./transports/http.js', () => ({
   startHttp: startHttpMock
@@ -43,10 +42,6 @@ vi.mock('./tools/helpers/config.js', () => ({
   loadConfig: loadConfigMock
 }))
 
-vi.mock('./tools/helpers/accounts-file.js', () => ({
-  discoverAccountsFile: discoverAccountsFileMock
-}))
-
 describe('initServer', () => {
   const originalEnv = process.env
   const originalArgv = process.argv
@@ -63,9 +58,8 @@ describe('initServer', () => {
     delete process.env.EMAIL_CREDENTIALS
     delete process.env.EMAIL_USER
     delete process.env.EMAIL_APP_PASSWORD
-    // No ambient accounts file: the file cases below drive the mock instead.
     process.env.EMAIL_ACCOUNTS_FILE = 'off'
-    discoverAccountsFileMock.mockResolvedValue(null)
+    resolveCredentialStateMock.mockResolvedValue('configured')
     // process.exit is mocked to throw so we can detect calls without
     // actually terminating the test runner.
     exitSpy = vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
@@ -86,22 +80,27 @@ describe('initServer', () => {
     const { initServer } = await import('./init-server.js')
     await initServer()
     expect(startHttpMock).toHaveBeenCalled()
+    expect(resolveCredentialStateMock).not.toHaveBeenCalled()
     expect(connectMock).not.toHaveBeenCalled()
   })
 
   it('starts HTTP transport when MCP_TRANSPORT=http', async () => {
+    process.argv = [process.argv[0], 'main.js']
     process.env.MCP_TRANSPORT = 'http'
     const { initServer } = await import('./init-server.js')
     await initServer()
     expect(startHttpMock).toHaveBeenCalled()
+    expect(resolveCredentialStateMock).not.toHaveBeenCalled()
     expect(connectMock).not.toHaveBeenCalled()
   })
 
   it('starts HTTP transport when TRANSPORT_MODE=http', async () => {
+    process.argv = [process.argv[0], 'main.js']
     process.env.TRANSPORT_MODE = 'http'
     const { initServer } = await import('./init-server.js')
     await initServer()
     expect(startHttpMock).toHaveBeenCalled()
+    expect(resolveCredentialStateMock).not.toHaveBeenCalled()
     expect(connectMock).not.toHaveBeenCalled()
   })
 
@@ -114,6 +113,8 @@ describe('initServer', () => {
       expect.objectContaining({ capabilities: expect.any(Object) })
     )
     expect(attachSkillsProviderMock).toHaveBeenCalledWith(expect.anything(), expect.stringContaining('skills'))
+    expect(resolveCredentialStateMock).toHaveBeenCalledTimes(1)
+    expect(loadConfigMock).toHaveBeenCalledTimes(1)
     expect(registerToolsMock).toHaveBeenCalled()
     expect(StdioServerTransportCtorMock).toHaveBeenCalled()
     expect(connectMock).toHaveBeenCalled()
@@ -121,7 +122,8 @@ describe('initServer', () => {
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
-  it('exits with code 1 when neither EMAIL_CREDENTIALS nor EMAIL_USER+APP_PASSWORD set', async () => {
+  it('exits with code 1 when resolveCredentialState returns awaiting_setup', async () => {
+    resolveCredentialStateMock.mockResolvedValue('awaiting_setup')
     const { initServer } = await import('./init-server.js')
     await expect(initServer()).rejects.toThrow('process.exit(1)')
 
@@ -131,6 +133,10 @@ describe('initServer', () => {
     expect(stderrOutput).toContain('EMAIL_CREDENTIALS')
     expect(stderrOutput).toContain('EMAIL_USER')
     expect(stderrOutput).toContain('EMAIL_APP_PASSWORD')
+    expect(stderrOutput).toContain('EMAIL_ACCOUNTS_FILE')
+    expect(stderrOutput).toContain('email auth outlook')
+    expect(stderrOutput).toContain('HTTP mode')
+    expect(loadConfigMock).not.toHaveBeenCalled()
     expect(connectMock).not.toHaveBeenCalled()
   })
 
@@ -139,24 +145,26 @@ describe('initServer', () => {
     process.env.EMAIL_APP_PASSWORD = 'app-pass'
     const { initServer } = await import('./init-server.js')
     await initServer()
+    expect(resolveCredentialStateMock).toHaveBeenCalledTimes(1)
+    expect(loadConfigMock).toHaveBeenCalledTimes(1)
     expect(connectMock).toHaveBeenCalled()
     expect(exitSpy).not.toHaveBeenCalled()
   })
 
-  it('starts stdio when only an accounts file configures the server', async () => {
-    discoverAccountsFileMock.mockResolvedValue({ path: '/tmp/accounts.toml', explicit: true })
+  it('starts stdio when resolveCredentialState configures saved OAuth2 tokens or accounts file without env vars', async () => {
     const { initServer } = await import('./init-server.js')
     await initServer()
     expect(exitSpy).not.toHaveBeenCalled()
-    expect(resolveCredentialStateMock).toHaveBeenCalled()
+    expect(resolveCredentialStateMock).toHaveBeenCalledTimes(1)
+    expect(loadConfigMock).toHaveBeenCalledTimes(1)
     expect(connectMock).toHaveBeenCalled()
   })
 
-  it('mentions EMAIL_ACCOUNTS_FILE in the missing-credentials message', async () => {
+  it('propagates credential resolution errors instead of starting stdio server', async () => {
+    resolveCredentialStateMock.mockRejectedValue(new Error('ACCOUNTS_FILE_MISSING'))
     const { initServer } = await import('./init-server.js')
-    await expect(initServer()).rejects.toThrow('process.exit(1)')
-
-    const stderrOutput = stderrSpy.mock.calls.map((c: any) => String(c[0])).join('')
-    expect(stderrOutput).toContain('EMAIL_ACCOUNTS_FILE')
+    await expect(initServer()).rejects.toThrow('ACCOUNTS_FILE_MISSING')
+    expect(loadConfigMock).not.toHaveBeenCalled()
+    expect(connectMock).not.toHaveBeenCalled()
   })
 })
