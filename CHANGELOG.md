@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.49.4-beta.1 (2026-12-13)
+
+### Bug Fixes
+
+- Allow stdio mode to boot from saved oauth2 tokens
+  ([#1320](https://github.com/n24q02m/email/pull/1320),
+  [`e8f647b`](https://github.com/n24q02m/email/commit/e8f647b57e1fb8149f3c76448db4d58c758e68cf))
+
+
 ## v1.49.3 (2026-12-12)
 
 
