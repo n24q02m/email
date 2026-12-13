@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.51.1-beta.1 (2026-12-13)
+
+### Bug Fixes
+
+- Enable MCP 2026-07-28 HTTP discovery, improve timeout error, and document draft action
+  ([#1324](https://github.com/n24q02m/email/pull/1324),
+  [`2f1d9c3`](https://github.com/n24q02m/email/commit/2f1d9c3a75bb4f9938b0bafcd141aaf7e3659cdc))
+
+
 ## v1.51.0 (2026-12-13)
 
 ### Features
