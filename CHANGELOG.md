@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.51.1 (2026-12-13)
+
+### Bug Fixes
+
+- Depend on stable @n24q02m/hull ([#1325](https://github.com/n24q02m/email/pull/1325),
+  [`3730631`](https://github.com/n24q02m/email/commit/3730631598b823fd5459b3c65972c243afa18ee6))
+
+
 ## v1.51.1-beta.1 (2026-12-13)
 
 ### Bug Fixes
