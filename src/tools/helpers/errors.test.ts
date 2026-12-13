@@ -158,6 +158,19 @@ describe('enhanceError', () => {
     expect(result.code).toBe('CONFIG_ERROR')
   })
 
+  it('handles MCP REQUEST_TIMEOUT elicitation timeout without auto-sending', () => {
+    const result = enhanceError({ code: 'REQUEST_TIMEOUT', message: 'MCP error -32001: Request timed out' })
+    expect(result.code).toBe('ELICITATION_TIMEOUT')
+    expect(result.message).toContain('not sent')
+    expect(result.suggestion).toContain('draft')
+
+    const numeric = enhanceError({ code: -32001, message: 'Timed out' })
+    expect(numeric.code).toBe('ELICITATION_TIMEOUT')
+
+    const fixes = suggestFixes(result)
+    expect(fixes.some((f) => f.includes('draft'))).toBe(true)
+  })
+
   it('handles generic unknown errors', () => {
     const result = enhanceError({ message: 'something weird happened' })
     expect(result.code).toBe('UNKNOWN_ERROR')

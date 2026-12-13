@@ -181,6 +181,21 @@ export function enhanceError(error: unknown): EmailMCPError {
     )
   }
 
+  // MCP request / elicitation timeout (fail-closed: never auto-send on timeout)
+  if (
+    code === 'REQUEST_TIMEOUT' ||
+    errObj.code === -32001 ||
+    message.includes('REQUEST_TIMEOUT') ||
+    message.includes('Request timed out')
+  ) {
+    return new EmailMCPError(
+      'Confirmation request timed out waiting for client response; message was not sent',
+      'ELICITATION_TIMEOUT',
+      'No email was sent. Ensure your MCP client supports 2026-07-28 multi-round-trip elicitation or 2025-11-25 elicitation/create responses, or save cleanly with action: "draft" instead.',
+      sanitizeErrorDetails(error)
+    )
+  }
+
   // Generic error
   return new EmailMCPError(
     message,
@@ -338,6 +353,12 @@ export function suggestFixes(error: EmailMCPError): string[] {
       suggestions.push('Set EMAIL_CREDENTIALS environment variable')
       suggestions.push('Format: email1:password1,email2:password2')
       suggestions.push('Passwords with colons can use format: email:password:imap_host')
+      break
+
+    case 'ELICITATION_TIMEOUT':
+      suggestions.push('No email was sent (fail-closed on confirmation timeout)')
+      suggestions.push('Use an MCP 2026-07-28 client or ensure client answers elicitation prompts within the timeout')
+      suggestions.push('Use messages action "draft" to compose safely without triggering send confirmation')
       break
 
     default:
