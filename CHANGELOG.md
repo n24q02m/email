@@ -2,6 +2,26 @@
 
 <!-- version list -->
 
+## v1.52.0-beta.1 (2026-12-14)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1328](https://github.com/n24q02m/email/pull/1328),
+  [`e0af39d`](https://github.com/n24q02m/email/commit/e0af39daf764169c41f1aed602e6bc904e983714))
+
+- **deps**: Update Node.js to v24.23.0 ([#1327](https://github.com/n24q02m/email/pull/1327),
+  [`5f54095`](https://github.com/n24q02m/email/commit/5f540954bd8c6e5bd488b64f18139154e5e8ffdf))
+
+- **deps**: Update patch dependencies ([#1326](https://github.com/n24q02m/email/pull/1326),
+  [`0b82539`](https://github.com/n24q02m/email/commit/0b8253925da5d68e0ce3b4c21acece756385089c))
+
+### Features
+
+- Add opt-in single-user confirmation bypass and allowlist (#1329)
+  ([#1330](https://github.com/n24q02m/email/pull/1330),
+  [`ec1dbb9`](https://github.com/n24q02m/email/commit/ec1dbb930bee86b1ceadec31f77128bdb0f92ab9))
+
+
 ## v1.51.1 (2026-12-13)
 
 ### Bug Fixes
