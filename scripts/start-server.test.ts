@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PerPluginStore, setHomeDirForTesting } from '@n24q02m/hull/storage'
@@ -23,11 +23,12 @@ describe('start-server (buildCli wiring)', { timeout: 30_000 }, () => {
   const originalExit = process.exit
   const originalConsoleError = console.error
   let onceSpy: ReturnType<typeof vi.spyOn>
+  let home = ''
 
   beforeEach(() => {
     vi.resetModules()
     vi.clearAllMocks()
-    const home = mkdtempSync(join(tmpdir(), 'email-cli-test-'))
+    home = mkdtempSync(join(tmpdir(), 'email-cli-test-'))
     // Both the credential blob (hull home) and the token file (EMAIL_DATA_DIR) must
     // stay inside the temp tree: startup migrates a pre-rename store before buildCli.
     setHomeDirForTesting(home)
@@ -48,6 +49,10 @@ describe('start-server (buildCli wiring)', { timeout: 30_000 }, () => {
     delete process.env.EMAIL_PROFILE
     delete process.env.HULL_PROFILE
     vi.restoreAllMocks()
+    if (home) {
+      rmSync(home, { recursive: true, force: true })
+      home = ''
+    }
   })
 
   it('routes the "auth" subcommand to runAuth and does not start the server', async () => {

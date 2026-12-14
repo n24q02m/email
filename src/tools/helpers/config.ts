@@ -29,6 +29,10 @@ export interface AccountConfig {
   enabled?: boolean
   /** Other addresses this mailbox may send as; the login stays `email`. */
   aliases?: string[]
+  /** Opt-in: bypass interactive confirmation for unattended single-user runs (#1329). */
+  skipConfirmation?: boolean
+  /** Opt-in: skip send confirmation only when every recipient matches (single-user #1329). */
+  confirmationAllowlist?: string[]
 }
 
 /** Well-known email provider settings */
@@ -389,6 +393,8 @@ export interface AccountFields {
   smtpSecurity?: SmtpSecurity
   /** Other addresses the account may send as (accounts-file `aliases`). */
   aliases?: string[]
+  skipConfirmation?: boolean
+  confirmationAllowlist?: string[]
 }
 
 /**
@@ -422,7 +428,9 @@ export async function buildAccount(fields: AccountFields): Promise<AccountConfig
     imap: servers.imap,
     smtp: servers.smtp,
     ...(fields.enabled === false ? { enabled: false } : {}),
-    ...(fields.aliases?.length ? { aliases: [...fields.aliases] } : {})
+    ...(fields.aliases?.length ? { aliases: [...fields.aliases] } : {}),
+    ...(fields.skipConfirmation !== undefined ? { skipConfirmation: fields.skipConfirmation } : {}),
+    ...(fields.confirmationAllowlist?.length ? { confirmationAllowlist: [...fields.confirmationAllowlist] } : {})
   }
 
   // Outlook domains use OAuth2 by default. An explicit custom IMAP host means

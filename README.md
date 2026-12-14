@@ -357,6 +357,8 @@ To trust mise configuration automatically, set `trusted_config_paths` in the use
 | `MCP_RPM` | No (http `token`) | - | Per-minute request cap for the shared token |
 | `MCP_USERS_FILE` | No (http `multi`) | `~/.hull/users.toml` | users.toml token table: one `[users.<id>]` row per user with `token_hash`, `namespace`, optional `enabled` and `[users.<id>.limits] rpm` |
 | `EMAIL_MCP_DRAFT_ONLY` | No | - | Set to `1` for agents that read untrusted mail: every `new`/`reply`/`forward` is saved to the account's Drafts folder instead of being sent (as if called with `draft: true`), and `move`/`archive`/`trash`/`setup_reset` are removed from the tool list (and refused if called anyway). Search, read and flag changes still work |
+| `EMAIL_SKIP_CONFIRMATION` | No (stdio / single-user HTTP) | `false` | Set to `1`/`true`/`yes` to skip interactive MCP send (`new`/`reply`/`forward`) and `trash` confirmation for unattended single-user runs. Ignored in `MCP_AUTH_MODE=multi`, overridden by per-account `skip_confirmation = false` in `accounts.toml` |
+| `EMAIL_CONFIRMATION_ALLOWLIST` | No (stdio / single-user HTTP) | - | Comma-separated exact emails or `*@domain` rules (e.g. `alerts@example.com,*@company.com`). When set, skips confirmation only for `messages` `new`/`forward` where every `to`/`cc`/`bcc` recipient matches; `reply` and `trash` still prompt. Ignored in `MCP_AUTH_MODE=multi` |
 | `OUTLOOK_CLIENT_ID` | No | `d56f8c71-9f7c-43f4-9934-be29cb6e77b0` (bundled public client) | Override the bundled Azure AD public client for self-hosted Outlook OAuth2 (or `--client-id=<id>` on `auth`, which overrides this env var) |
 | `OUTLOOK_EMAIL` | No | - | Workaround when Microsoft device-code response omits the email field |
 | `OUTLOOK_TENANT` | No | `consumers` (stdio/CLI), `common` (http device-code) | Microsoft directory to sign in against, used for **both** the device-code and the token-refresh endpoint. Set `common` for a work/school (Entra ID) mailbox, or a tenant GUID / verified domain to pin one directory |
@@ -405,6 +407,8 @@ smtp_port = 587                   # optional
 smtp_security = "starttls"        # optional: tls | ssl | starttls | none
 aliases = ["team@company.com"]    # optional; other addresses this mailbox may send as
 enabled = true                    # optional; false keeps the row but skips it
+skip_confirmation = false         # optional (single-user only); true skips send/trash prompt
+confirmation_allowlist = ["*@company.com"]  # optional (single-user only); scoped allowlist for new/forward
 ```
 
 When `EMAIL_ACCOUNTS_FILE` is unset, `~/.email/accounts.toml` is used if it
