@@ -5,8 +5,9 @@ import {
   PROTOCOL_VERSION_META_KEY
 } from '@modelcontextprotocol/server'
 import { type HttpServerHandle, runHttpServer } from '@n24q02m/hull'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AccountConfig } from '../tools/helpers/config.js'
+import * as senderMod from '../tools/helpers/smtp-client.js'
 import { registerTools } from '../tools/registry.js'
 
 const TEST_ACCOUNTS: AccountConfig[] = [
@@ -22,18 +23,19 @@ const TEST_ACCOUNTS: AccountConfig[] = [
 let handle: HttpServerHandle | undefined
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   if (handle) {
     await handle.close()
     handle = undefined
   }
 })
 
-function makeEmailServer(): McpServer {
+function makeEmailServer(accounts: AccountConfig[] = TEST_ACCOUNTS): McpServer {
   const server = new McpServer(
     { name: '@n24q02m/email', version: '0.0.0-test' },
     { capabilities: { tools: {}, resources: {} } }
   )
-  registerTools(server, TEST_ACCOUNTS, {})
+  registerTools(server, accounts, {})
   return server
 }
 
@@ -128,5 +130,96 @@ describe('email HTTP dual-era integration', () => {
     })
     expect(initResp.status).toBe(200)
     expect(initResp.headers.get('mcp-session-id')).toBeTruthy()
+  })
+
+  it('skips MRTR confirmation only for single-user opt-in allowlisted recipients (#1329)', async () => {
+    const sendSpy = vi.spyOn(senderMod, 'sendNewEmail').mockResolvedValue({
+      success: true,
+      message_id: '<unattended@example.com>'
+    } as never)
+
+    const scopedAccounts: AccountConfig[] = [
+      {
+        ...TEST_ACCOUNTS[0]!,
+        smtp: { host: 'smtp.gmail.com', port: 465, secure: true },
+        confirmationAllowlist: ['*@example.com']
+      }
+    ]
+    handle = await runHttpServer(() => makeEmailServer(scopedAccounts), {
+      serverName: `email-optin-${Date.now()}`,
+      port: 0,
+      host: '127.0.0.1'
+    })
+
+    const url = `http://${handle.host}:${handle.port}/mcp`
+    const envelopeMeta = {
+      [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+      [CLIENT_CAPABILITIES_META_KEY]: { elicitation: { form: {} } },
+      [CLIENT_INFO_META_KEY]: { name: 'vitest-scheduled', version: '1.0.0' }
+    }
+    const callHeaders = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      'MCP-Protocol-Version': '2026-07-28',
+      'Mcp-Method': 'tools/call',
+      'Mcp-Name': 'messages'
+    }
+
+    const allowedResp = await fetch(url, {
+      method: 'POST',
+      headers: callHeaders,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'messages',
+          arguments: {
+            action: 'new',
+            account: 'test@example.com',
+            to: 'digest@example.com',
+            subject: 'Scheduled digest',
+            body: 'Daily update'
+          },
+          _meta: envelopeMeta
+        }
+      })
+    })
+    expect(allowedResp.status).toBe(200)
+    const allowedJson = (await allowedResp.json()) as {
+      result?: { resultType?: string; structuredContent?: { message_id?: string } }
+    }
+    expect(allowedJson.result?.resultType).toBe('complete')
+    expect(allowedJson.result?.structuredContent?.message_id).toBe('<unattended@example.com>')
+    expect(sendSpy).toHaveBeenCalledTimes(1)
+
+    const externalResp = await fetch(url, {
+      method: 'POST',
+      headers: callHeaders,
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {
+          name: 'messages',
+          arguments: {
+            action: 'new',
+            account: 'test@example.com',
+            to: 'digest@example.com',
+            bcc: 'outsider@other.org',
+            subject: 'External copy',
+            body: 'Should elicit'
+          },
+          _meta: envelopeMeta
+        }
+      })
+    })
+    expect(externalResp.status).toBe(200)
+    const externalJson = (await externalResp.json()) as {
+      result?: { resultType?: string; inputRequests?: Record<string, unknown> }
+    }
+    expect(externalJson.result?.resultType).toBe('input_required')
+    expect(externalJson.result?.inputRequests?.confirm_send_email).toBeDefined()
+    expect(sendSpy).toHaveBeenCalledTimes(1)
   })
 })

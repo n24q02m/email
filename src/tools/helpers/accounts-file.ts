@@ -57,7 +57,9 @@ const ACCOUNT_KEYS = [
   'smtp_port',
   'smtp_security',
   'aliases',
-  'enabled'
+  'enabled',
+  'skip_confirmation',
+  'confirmation_allowlist'
 ] as const
 
 const ACCOUNT_KEY_SET: Record<string, true> = Object.fromEntries(ACCOUNT_KEYS.map((key) => [key, true]))
@@ -87,6 +89,10 @@ export interface AccountsFileEntry {
    * aliases). The login stays `email`; an alias only changes the From header.
    */
   aliases?: string[]
+  /** Opt-in: bypass interactive confirmation for unattended single-user runs (#1329). */
+  skipConfirmation?: boolean
+  /** Opt-in: skip send confirmation only when every recipient matches (single-user #1329). */
+  confirmationAllowlist?: string[]
 }
 
 /** Where the accounts file is, and whether the operator named it. */
@@ -267,6 +273,57 @@ function optionalPort(table: Record<string, unknown>, field: string, who: string
 }
 
 const ADDRESS_PATTERN = /^[^\s@<>,]+@[^\s@<>,]+$/
+const EXACT_ALLOWLIST_PATTERN = /^[^\s@<>,*]+@[^\s@<>,*]+$/
+const DOMAIN_ALLOWLIST_PATTERN = /^\*@[^\s@<>,*.]+(?:\.[^\s@<>,*.]+)+$/
+
+/**
+ * Validate and normalise a recipient allowlist entry (`user@example.com` or `*@example.com`).
+ * Returns null for empty strings, malformed addresses, or overly broad wildcards (`*`, `*@*`, `*@*.*`, `*@com`).
+ */
+export function parseAllowlistRule(raw: string): string | null {
+  const normalized = raw.trim().toLowerCase()
+  if (!normalized) return null
+  if ((normalized.match(/@/g)?.length ?? 0) !== 1) return null
+  if (EXACT_ALLOWLIST_PATTERN.test(normalized) || DOMAIN_ALLOWLIST_PATTERN.test(normalized)) {
+    return normalized
+  }
+  return null
+}
+
+function optionalConfirmationAllowlist(table: Record<string, unknown>, who: string): string[] | undefined {
+  if (!Object.hasOwn(table, 'confirmation_allowlist')) return undefined
+  const value = table.confirmation_allowlist
+  if (!Array.isArray(value)) {
+    throw invalid(
+      `${who}: confirmation_allowlist must be a list of recipient or *@domain patterns`,
+      'Write confirmation_allowlist = ["*@example.com"] or omit confirmation_allowlist'
+    )
+  }
+  if (value.length === 0) {
+    throw invalid(
+      `${who}: confirmation_allowlist must contain at least one recipient or *@domain pattern`,
+      'Write confirmation_allowlist = ["*@example.com"] or omit confirmation_allowlist'
+    )
+  }
+  const seen = new Set<string>()
+  const rules: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') {
+      throw invalid(`${who}: confirmation_allowlist entry ${JSON.stringify(item)} must be a string`)
+    }
+    const parsed = parseAllowlistRule(item)
+    if (parsed === null) {
+      throw invalid(
+        `${who}: confirmation_allowlist entry ${JSON.stringify(item)} is invalid or overly broad`,
+        'Use exact addresses (alice@example.com) or specific domain wildcards (*@example.com)'
+      )
+    }
+    if (seen.has(parsed)) continue
+    seen.add(parsed)
+    rules.push(parsed)
+  }
+  return rules
+}
 
 function optionalAliases(table: Record<string, unknown>, email: string, who: string): string[] | undefined {
   if (!Object.hasOwn(table, 'aliases')) return undefined
@@ -340,6 +397,16 @@ function parseAccountEntry(key: string, value: unknown, fileWho: string): Accoun
     enabled = rawEnabled
   }
 
+  let skipConfirmation: boolean | undefined
+  if (Object.hasOwn(value, 'skip_confirmation')) {
+    const rawSkip = value.skip_confirmation
+    if (typeof rawSkip !== 'boolean') {
+      throw invalid(`${who}: skip_confirmation must be true or false`)
+    }
+    skipConfirmation = rawSkip
+  }
+  const confirmationAllowlist = optionalConfirmationAllowlist(value, who)
+
   const imapHost = optionalString(value, 'imap_host', who)
   const imapPort = optionalPort(value, 'imap_port', who)
   const smtpHost = optionalString(value, 'smtp_host', who)
@@ -375,7 +442,9 @@ function parseAccountEntry(key: string, value: unknown, fileWho: string): Accoun
     ...(smtpHost === undefined ? {} : { smtpHost }),
     ...(smtpPort === undefined ? {} : { smtpPort }),
     ...(smtpSecurity === undefined ? {} : { smtpSecurity }),
-    ...(aliases === undefined || aliases.length === 0 ? {} : { aliases })
+    ...(aliases === undefined || aliases.length === 0 ? {} : { aliases }),
+    ...(skipConfirmation === undefined ? {} : { skipConfirmation }),
+    ...(confirmationAllowlist === undefined || confirmationAllowlist.length === 0 ? {} : { confirmationAllowlist })
   }
 }
 

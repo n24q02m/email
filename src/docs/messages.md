@@ -182,3 +182,11 @@ The login stays `email`; an alias only changes the From header and the SMTP enve
 ### Draft-only mode
 
 For agents that read untrusted mail, run the server with `EMAIL_MCP_DRAFT_ONLY=1`. Every `new`, `reply` and `forward` becomes a draft, whatever `draft` says, so the user reviews and sends it. `move`, `archive` and `trash` (and `config` `setup_reset`) are removed from the advertised tool schema and return a `DRAFT_ONLY` error if called anyway. Search, read and flag changes still work.
+
+### Unattended confirmation opt-in (single-user only)
+
+Interactive MCP clients prompt before executing `messages` `new`, `reply`, `forward` (unless `draft: true`), or `trash`. Scheduled/unattended single-user workflows (CLI/stdio, `MCP_AUTH_MODE=token`, or loopback `no-auth`) can narrow or skip this prompt explicitly:
+
+- **Per account (`accounts.toml`):** set `skip_confirmation = true`, or restrict skipping to trusted destinations with `confirmation_allowlist = ["alice@example.com", "*@example.com"]` (validated strictly; wildcards like `*` or `*@*` are rejected).
+- **Single-user env fallback:** `EMAIL_SKIP_CONFIRMATION=1` (or `true`/`yes`), or `EMAIL_CONFIRMATION_ALLOWLIST="alice@example.com,*@example.com"`. Explicitly setting `skip_confirmation = false` on an account keeps confirmation enabled even when `EMAIL_SKIP_CONFIRMATION=1` is set.
+- **Fail-closed rules:** Confirmation stays on by default and in `MCP_AUTH_MODE=multi`. When `confirmation_allowlist` is active, only `new` and `forward` skip confirmation — and only when **every** recipient in `to`, `cc`, and `bcc` matches; `reply` (whose recipient may be resolved from IMAP) and `trash` still prompt unless `skip_confirmation = true` is set without an allowlist.

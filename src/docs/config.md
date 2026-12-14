@@ -3,7 +3,7 @@
 Manage email credential setup and runtime configuration.
 
 ### Description
-This tool reports the status of your email credentials, explains how to set them up, resets saved configuration, re-checks credential state after external changes, and manages runtime caches. Credentials come from the accounts file (`EMAIL_ACCOUNTS_FILE`, or `accounts.toml` in the data directory), environment variables, the legacy encrypted config (read-only), or saved Outlook OAuth tokens. There is no web credential form; set credentials with an accounts file, env vars, or the `email auth outlook <address>` CLI command.
+This tool reports the status of your email credentials, explains how to set them up, resets saved configuration, re-checks credential state after external changes, and manages runtime caches. Credentials come from the accounts file (`EMAIL_ACCOUNTS_FILE`, or `accounts.toml` in the data directory), environment variables, the legacy encrypted config (read-only), or saved Outlook OAuth tokens. For unattended single-user runs (CLI/stdio, `MCP_AUTH_MODE=token`, or loopback `no-auth`), `[accounts.<id>]` rows also support optional `skip_confirmation = true` or `confirmation_allowlist = ["*@example.com"]` (single-user env equivalents: `EMAIL_SKIP_CONFIRMATION`, `EMAIL_CONFIRMATION_ALLOWLIST`); confirmation stays fail-closed by default and is always required in `MCP_AUTH_MODE=multi`. There is no web credential form; set credentials with an accounts file, env vars, or the `email auth outlook <address>` CLI command.
 
 ### Actions
 

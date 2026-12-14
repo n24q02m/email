@@ -439,7 +439,10 @@ export function registerTools(
       }
 
       const configInput = name === 'config' ? (args as unknown as ConfigInput) : undefined
-      const confirmation = await confirmSensitiveOperation(name, args as Record<string, unknown>, ctx)
+      const confirmation = await confirmSensitiveOperation(name, args as Record<string, unknown>, ctx, undefined, {
+        accounts: callAccounts,
+        singleUser: callerNamespace() === null
+      })
       if (confirmation.status === 'input_required') {
         return confirmation.result as never
       }

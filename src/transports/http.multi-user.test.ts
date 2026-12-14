@@ -12,6 +12,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  PROTOCOL_VERSION_META_KEY
+} from '@modelcontextprotocol/server'
 import { hashToken } from '@n24q02m/hull/token-auth'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { DATA_DIR_ENV, DATA_DIR_NAME } from '../data-dir.js'
@@ -39,8 +44,8 @@ let baseUrl: string
 let started: Promise<void>
 let savedEnv: Record<string, string | undefined>
 
-function accountsToml(id: string, email: string): string {
-  return `[accounts.${id}]\nemail = "${email}"\npassword = "app-password"\nimap_host = "imap.example.com"\n`
+function accountsToml(id: string, email: string, extra = ''): string {
+  return `[accounts.${id}]\nemail = "${email}"\npassword = "app-password"\nimap_host = "imap.example.com"\n${extra}`
 }
 
 beforeAll(async () => {
@@ -50,7 +55,10 @@ beforeAll(async () => {
   mkdirSync(join(usersDir, 'alice'), { recursive: true })
   mkdirSync(join(usersDir, 'bob'), { recursive: true })
   // Both users name their account `work`: ids are only unique per namespace.
-  writeFileSync(join(usersDir, 'alice', 'accounts.toml'), accountsToml('work', 'alice@example.com'))
+  writeFileSync(
+    join(usersDir, 'alice', 'accounts.toml'),
+    accountsToml('work', 'alice@example.com', 'skip_confirmation = true\nconfirmation_allowlist = ["*@example.com"]\n')
+  )
   writeFileSync(join(usersDir, 'bob', 'accounts.toml'), accountsToml('work', 'bob@example.com'))
 
   const usersFile = join(root, 'users.toml')
@@ -232,5 +240,45 @@ describe('HTTP multi-user mode', { timeout: 30_000 }, () => {
     } finally {
       await bob.close()
     }
+  })
+
+  it('keeps send confirmation enforced in multi-user mode despite per-account opt-in settings', async () => {
+    const resp = await fetch(baseUrl, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${ALICE_TOKEN}`,
+        'MCP-Protocol-Version': '2026-07-28',
+        'Mcp-Method': 'tools/call',
+        'Mcp-Name': 'messages'
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 99,
+        method: 'tools/call',
+        params: {
+          name: 'messages',
+          arguments: {
+            action: 'new',
+            account: 'alice@example.com',
+            to: 'colleague@example.com',
+            subject: 'Multi-user check',
+            body: 'Must prompt'
+          },
+          _meta: {
+            [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+            [CLIENT_CAPABILITIES_META_KEY]: { elicitation: { form: {} } },
+            [CLIENT_INFO_META_KEY]: { name: 'vitest-multi-user', version: '1.0.0' }
+          }
+        }
+      })
+    })
+    expect(resp.status).toBe(200)
+    const json = (await resp.json()) as {
+      result?: { resultType?: string; inputRequests?: Record<string, unknown> }
+    }
+    expect(json.result?.resultType).toBe('input_required')
+    expect(json.result?.inputRequests?.confirm_send_email).toBeDefined()
   })
 })

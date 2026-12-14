@@ -187,6 +187,80 @@ describe('parseAccountsFile', () => {
     )
   })
 
+  it('parses skip_confirmation and confirmation_allowlist with deduplication', () => {
+    const [bot, scoped, explicitOff] = parseAccountsFile(
+      [
+        '[accounts.bot]',
+        'email = "bot@gmail.com"',
+        'password = "p"',
+        'skip_confirmation = true',
+        '',
+        '[accounts.scoped]',
+        'email = "alerts@gmail.com"',
+        'password = "p"',
+        'confirmation_allowlist = [" Ops@Example.com ", "*@example.org", "ops@example.com", "*@EXAMPLE.ORG"]',
+        '',
+        '[accounts.explicit_off]',
+        'email = "personal@gmail.com"',
+        'password = "p"',
+        'skip_confirmation = false',
+        ''
+      ].join('\n'),
+      '/x/accounts.toml'
+    )
+
+    expect(bot!.skipConfirmation).toBe(true)
+    expect(bot).not.toHaveProperty('confirmationAllowlist')
+    expect(scoped).not.toHaveProperty('skipConfirmation')
+    expect(scoped!.confirmationAllowlist).toEqual(['ops@example.com', '*@example.org'])
+    expect(explicitOff!.skipConfirmation).toBe(false)
+  })
+
+  it('rejects invalid skip_confirmation and overly broad or malformed confirmation_allowlist entries', () => {
+    expectInvalid(
+      () =>
+        parseAccountsFile(
+          '[accounts.a]\nemail = "a@gmail.com"\npassword = "p"\nskip_confirmation = "true"\n',
+          '/x/a.toml'
+        ),
+      'accounts.a: skip_confirmation must be true or false'
+    )
+    expectInvalid(
+      () =>
+        parseAccountsFile(
+          '[accounts.a]\nemail = "a@gmail.com"\npassword = "p"\nconfirmation_allowlist = "*@example.com"\n',
+          '/x/a.toml'
+        ),
+      'confirmation_allowlist must be a list'
+    )
+    expectInvalid(
+      () =>
+        parseAccountsFile(
+          '[accounts.a]\nemail = "a@gmail.com"\npassword = "p"\nconfirmation_allowlist = []\n',
+          '/x/a.toml'
+        ),
+      'confirmation_allowlist must contain at least one'
+    )
+    for (const bad of ['', 'not-an-address', '*', '*@*', '*@*.*', '*@com', '*@*.example.com']) {
+      expectInvalid(
+        () =>
+          parseAccountsFile(
+            `[accounts.a]\nemail = "a@gmail.com"\npassword = "p"\nconfirmation_allowlist = [${JSON.stringify(bad)}]\n`,
+            '/x/a.toml'
+          ),
+        'confirmation_allowlist'
+      )
+    }
+    expectInvalid(
+      () =>
+        parseAccountsFile(
+          '[accounts.a]\nemail = "a@gmail.com"\npassword = "p"\nconfirmation_allowlist = [123]\n',
+          '/x/a.toml'
+        ),
+      'confirmation_allowlist'
+    )
+  })
+
   it('parses aliases, dropping repeats and the account address', () => {
     const [entry] = parseAccountsFile(
       '[accounts.icloud]\nemail = "me@icloud.com"\npassword = "p"\naliases = ["hello@example.com", " Support@example.com ", "HELLO@example.com", "me@icloud.com"]\n',
@@ -430,6 +504,30 @@ describe('loadConfig with an accounts file', () => {
     const accounts = await loadConfig()
 
     expect(accounts[0]).toMatchObject({ id: 'a', email: 'a@gmail.com', enabled: false })
+  })
+
+  it('carries skip_confirmation and confirmation_allowlist through to AccountConfig', async () => {
+    await writeFile(
+      join(dir, 'accounts.toml'),
+      [
+        '[accounts.bot]',
+        'email = "bot@gmail.com"',
+        'password = "p"',
+        'skip_confirmation = true',
+        'confirmation_allowlist = ["oncall@example.com", "*@alerts.example.org"]',
+        ''
+      ].join('\n'),
+      'utf8'
+    )
+
+    const [account] = await loadConfig()
+
+    expect(account).toMatchObject({
+      id: 'bot',
+      email: 'bot@gmail.com',
+      skipConfirmation: true,
+      confirmationAllowlist: ['oncall@example.com', '*@alerts.example.org']
+    })
   })
 
   it('fails closed when the named file is missing, even with EMAIL_CREDENTIALS set', async () => {
