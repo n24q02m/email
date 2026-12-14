@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.52.0-beta.2 (2026-12-14)
+
+### Bug Fixes
+
+- Generate npm-shrinkwrap from installed bun tree instead of live registry
+  ([#1331](https://github.com/n24q02m/email/pull/1331),
+  [`9b12c91`](https://github.com/n24q02m/email/commit/9b12c91bbd7033ac39741188cecaae88e5f4465f))
+
+
 ## v1.52.0-beta.1 (2026-12-14)
 
 ### Bug Fixes
