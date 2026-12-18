@@ -32,11 +32,15 @@ Query shortcuts:
 - `FLAGGED` / `STARRED` - flagged emails
 - `ALL` / `*` - all emails
 - `SINCE YYYY-MM-DD` - emails after date
-- `FROM email` - emails from sender
+- `FROM email` - emails matching sender display name or address
+- `TO email` - emails matching recipient display name or address
 - `SUBJECT text` - emails matching subject
+- `BODY text` - emails matching message body (full-text search)
+- `TEXT text` - emails matching headers and body (full-text search)
 - `UNREAD SINCE YYYY-MM-DD` - compound filter
 - `UNREAD FROM email` - compound filter
-- Any other text is treated as subject search
+- `FROM smith BODY invoice` - compound filter combining header and body (`SUBJECT`, `BODY`, `TEXT` take the rest of the query, so put one last)
+- Any other text without a keyword is treated as subject search only
 
 ### read
 Read a single email by UID. Reads are bounded by default (4000 characters); pass `full: true` for the complete clean body.

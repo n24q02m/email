@@ -206,7 +206,7 @@ const KV_MATCHERS = {
 // Extracting these to module-scoped constants reduces memory allocation and garbage collection overhead
 // in the query parsing hot path.
 const RE_QUOTES = /^["']|["']$/g
-const RE_SUBJECT = /\bSUBJECT\s+(.+)/i
+const RE_TAIL_KEYWORD = /\b(SUBJECT|BODY|TEXT)\s+(.+)/i
 const RE_WHITESPACE = /\s+/g
 
 // ⚡ Bolt: Extract static array literals to prevent reallocation in V8 `for...of` loops
@@ -274,15 +274,18 @@ function buildSearchCriteria(query: string): SearchObject {
     }
   }
 
-  // 4. Extract explicit SUBJECT (captures until end -- all other keywords already consumed)
-  const subjectMatch = remaining.match(RE_SUBJECT)
-  if (subjectMatch) {
-    criteria.subject = subjectMatch[1]!.trim().replace(RE_QUOTES, '')
-    remaining = remaining.replace(subjectMatch[0], ' ').trim()
+  // 4. Extract explicit SUBJECT, BODY, or TEXT (whichever keyword starts the
+  //    tail clause captures until end -- all other keywords already consumed).
+  //    BODY searches the message body, TEXT searches headers and body (RFC 3501).
+  const tailMatch = remaining.match(RE_TAIL_KEYWORD)
+  if (tailMatch) {
+    const criteriaKey = tailMatch[1]!.toLowerCase() as 'subject' | 'body' | 'text'
+    setSearchCriterion(criteria, criteriaKey, tailMatch[2]!.trim().replace(RE_QUOTES, ''))
+    remaining = remaining.replace(tailMatch[0], ' ').trim()
   }
 
   // 5. Any remaining text that wasn't consumed -> implicit subject search
-  if (remaining && !criteria.subject) {
+  if (remaining && !criteria.subject && !criteria.body && !criteria.text) {
     criteria.subject = remaining
   }
 
