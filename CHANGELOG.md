@@ -2,6 +2,15 @@
 
 <!-- version list -->
 
+## v1.53.0-beta.1 (2026-12-18)
+
+### Features
+
+- Support IMAP BODY and TEXT full-text search criteria
+  ([#1333](https://github.com/n24q02m/email/pull/1333),
+  [`f77e8ad`](https://github.com/n24q02m/email/commit/f77e8ad79b5d90b873250341917dff1ab99a9cd6))
+
+
 ## v1.52.0 (2026-12-14)
 
 
