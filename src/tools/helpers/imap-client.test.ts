@@ -1347,6 +1347,51 @@ describe('buildSearchCriteria', () => {
     await searchEmails([account], '', 'INBOX', 10)
     expect(mockClient.search).toHaveBeenCalledWith(boundedSearchCriteria({}), boundedSearchOptions)
   })
+
+  it('maps BODY keyword to { body }', async () => {
+    setupSearch()
+    await searchEmails([account], 'BODY "notice period"', 'INBOX', 10)
+    expect(mockClient.search).toHaveBeenCalledWith(
+      boundedSearchCriteria({ body: 'notice period' }),
+      boundedSearchOptions
+    )
+  })
+
+  it('maps TEXT keyword case-insensitively to { text }', async () => {
+    setupSearch()
+    await searchEmails([account], 'text signed contract', 'INBOX', 10)
+    expect(mockClient.search).toHaveBeenCalledWith(
+      boundedSearchCriteria({ text: 'signed contract' }),
+      boundedSearchOptions
+    )
+  })
+
+  it('combines FROM and BODY without adding implicit subject', async () => {
+    setupSearch()
+    await searchEmails([account], 'FROM smith BODY "notice period"', 'INBOX', 10)
+    expect(mockClient.search).toHaveBeenCalledWith(
+      boundedSearchCriteria({ from: 'smith', body: 'notice period' }),
+      boundedSearchOptions
+    )
+  })
+
+  it('combines flags, date, and TEXT without adding implicit subject', async () => {
+    setupSearch()
+    await searchEmails([account], 'UNREAD SINCE 2026-01-01 TEXT invoice', 'INBOX', 10)
+    expect(mockClient.search).toHaveBeenCalledWith(
+      boundedSearchCriteria({ seen: false, since: new Date('2026-01-01'), text: 'invoice' }),
+      boundedSearchOptions
+    )
+  })
+
+  it('does not split SUBJECT phrase when it contains body or text words', async () => {
+    setupSearch()
+    await searchEmails([account], 'SUBJECT full text search body', 'INBOX', 10)
+    expect(mockClient.search).toHaveBeenCalledWith(
+      boundedSearchCriteria({ subject: 'full text search body' }),
+      boundedSearchOptions
+    )
+  })
 })
 
 // ============================================================================

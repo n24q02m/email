@@ -96,7 +96,7 @@ export const TOOLS = [
         query: {
           type: 'string',
           description:
-            'IMAP search query (default: UNSEEN). Single: UNREAD, FLAGGED, SINCE YYYY-MM-DD, FROM email@example.com, SUBJECT text. Combined: UNREAD SINCE 2026-01-01, UNREAD FROM user@example.com. Dates MUST use YYYY-MM-DD format (e.g. 2026-03-21). Plain text is treated as subject search.'
+            'IMAP search query (default: UNSEEN, i.e. unread only; use ALL for every message). Single: UNREAD, FLAGGED, SINCE YYYY-MM-DD, FROM name-or-address, TO address, SUBJECT text, BODY text (message body), TEXT text (headers and body). Combined: UNREAD SINCE 2026-01-01, FROM smith SINCE 2026-01-01, FROM user@example.com BODY invoice. FROM/TO match substrings of the display name or address. SUBJECT, BODY and TEXT take the rest of the query, so put one of them last. Dates MUST use YYYY-MM-DD format (e.g. 2026-03-21). Plain text without a keyword is treated as subject search only, not full-text search.'
         },
         folder: { type: 'string', description: 'Mailbox folder (default: INBOX)' },
         limit: { type: 'number', description: 'Max results for search (default: 20)' },
