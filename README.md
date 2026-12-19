@@ -58,6 +58,7 @@ mcp-name: io.github.n24q02m/email
 - [Security](#security)
 - [Build from Source](#build-from-source)
 - [Trust Model](#trust-model)
+- [Sponsors & Commercial Support](#sponsors--commercial-support)
 - [License](#license)
 
 
@@ -553,6 +554,12 @@ Whoever runs the server (or your OS user for stdio) can read every credential it
 | HTTP (Docker) | Env vars (`EMAIL_CREDENTIALS`) and saved Outlook tokens in `~/.n24q02m/email/tokens.json` (the `/data` volume) | Tokens: AES-256-GCM JSON envelope (`v1:`), key in `.secret` (mode 0600 on POSIX) | Server operator |
 | HTTP `multi` | Per user: `~/.n24q02m/email/users/<namespace>/accounts.toml` (or `accounts.enc`) and `tokens.json` | Tokens & `.enc` / `enc:` passwords: AES-256-GCM via `.secret` (mode 0600 on POSIX) | Server operator; each caller sees only its own namespace |
 | stdio / CLI | Env vars, `accounts.toml`/`accounts.enc`, saved Outlook tokens in `~/.n24q02m/email/tokens.json` (legacy plain files auto-upgraded on read) | Tokens & `.enc` / `enc:` passwords: AES-256-GCM via `.secret` (mode 0600 on POSIX) | Only your OS user |
+
+## Sponsors & Commercial Support
+
+This project is open source under the Apache-2.0 license and free to use. If it saves your team time, consider backing ongoing maintenance via [GitHub Sponsors](https://github.com/sponsors/n24q02m) ($5, $25, $100 monthly, or custom amount).
+
+Need custom MCP integration, self-hosted hardening, or scoped commercial support across `crg`, `email`, `notion`, `wet`, and `skret`? See [Sponsors & Support](https://docs.n24q02m.com/support/) or email [contact@n24q02m.com](mailto:contact@n24q02m.com).
 
 ## License
 
