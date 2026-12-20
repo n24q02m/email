@@ -81,9 +81,9 @@
   ],
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
-    "@modelcontextprotocol/client": "^2.4.0",
+    "@modelcontextprotocol/client": "^2.5.0",
     "@types/html-to-text": "^9.0.4",
-    "@types/mailparser": "^3.9.0",
+    "@types/mailparser": "^3.10.0",
     "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/sanitize-html": "^2.16.2",
