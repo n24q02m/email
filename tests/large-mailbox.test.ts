@@ -71,7 +71,20 @@ const {
     enabled: new Set<string>(),
     mailbox: { uidNext: messageCount + 1 },
     search: vi.fn<FakeSearch>(boundedWindowSearch),
-    fetchAll: vi.fn(defaultFetchAll)
+    fetchAll: vi.fn(defaultFetchAll),
+    clientOptions: undefined as
+      | {
+          logger?: {
+            trace?: (obj?: unknown) => void
+            debug?: (obj?: unknown) => void
+            info?: (obj?: unknown) => void
+            error?: (obj?: unknown) => void
+            fatal?: (obj?: unknown) => void
+            isLevelEnabled?: (level: string) => boolean
+            warn: (entry: unknown) => void
+          }
+        }
+      | undefined
   }
 
   return {
@@ -87,7 +100,8 @@ const {
 
 vi.mock('imapflow', () => ({
   // biome-ignore lint/complexity/useArrowFunction: must use function keyword for `new` constructor mock
-  ImapFlow: vi.fn(function () {
+  ImapFlow: vi.fn(function (options: unknown) {
+    fakeMailbox.clientOptions = options as typeof fakeMailbox.clientOptions
     return fakeMailbox
   })
 }))
@@ -120,6 +134,7 @@ beforeEach(() => {
   fakeMailbox.mailbox.uidNext = messageCount + 1
   fakeMailbox.search = vi.fn(boundedWindowSearch)
   fakeMailbox.fetchAll = vi.fn(defaultFetchAll)
+  fakeMailbox.clientOptions = undefined
 })
 
 describe('searchEmails large mailbox', () => {
@@ -160,9 +175,10 @@ describe('searchEmails large mailbox', () => {
     expect(results.map((result) => result.uid)).toEqual(expectedUids)
   })
 
-  it('uses ESEARCH RETURN (PARTIAL) as a single round trip when the server advertises ESEARCH', async () => {
+  it('uses ESEARCH RETURN (PARTIAL) as a single round trip when the server advertises ESEARCH and PARTIAL', async () => {
     const selectedRange = `${firstReturnedUid}:${messageCount}`
     fakeMailbox.capabilities.set('ESEARCH', true)
+    fakeMailbox.capabilities.set('PARTIAL', true)
     fakeMailbox.search = vi.fn(
       async (
         _criteria: unknown,
@@ -197,6 +213,7 @@ describe('searchEmails large mailbox', () => {
     ['a valid empty UID array', []]
   ] as const)('accepts %s from ESEARCH without bounded fallback', async (_label, partialMessages) => {
     fakeMailbox.capabilities.set('ESEARCH', true)
+    fakeMailbox.capabilities.set('PARTIAL', true)
     fakeMailbox.search = vi.fn(async () => ({ partial: { range: `-${limit}:-1`, messages: partialMessages } }))
 
     const results = await searchEmails([account], 'ALL', 'INBOX', limit)
@@ -218,6 +235,7 @@ describe('searchEmails large mailbox', () => {
     ['a UID array with duplicate values', [firstReturnedUid, firstReturnedUid]]
   ] as const)('falls back to bounded UID-window searches when ESEARCH returns %s', async (_label, partialMessages) => {
     fakeMailbox.capabilities.set('ESEARCH', true)
+    fakeMailbox.capabilities.set('PARTIAL', true)
     fakeMailbox.search = vi.fn(
       async (criteria: { uid?: unknown }, options: { uid?: boolean; returnOptions?: unknown[] } | undefined) => {
         if (options?.returnOptions) {
@@ -326,6 +344,7 @@ describe('searchEmails large mailbox', () => {
     'falls back to bounded UID-window searches when ESEARCH %s instead of silently returning no results',
     async (_label, esearchReply) => {
       fakeMailbox.capabilities.set('ESEARCH', true)
+      fakeMailbox.capabilities.set('PARTIAL', true)
       fakeMailbox.search = vi.fn(
         async (criteria: { uid?: unknown }, options: { uid?: boolean; returnOptions?: unknown[] } | undefined) => {
           if (options?.returnOptions) return esearchReply
@@ -346,4 +365,80 @@ describe('searchEmails large mailbox', () => {
       expect(calls.slice(1).every(([, options]) => options?.returnOptions === undefined)).toBe(true)
     }
   )
+
+  it('skips RETURN (PARTIAL) when the server advertises ESEARCH without PARTIAL (e.g. Dovecot)', async () => {
+    fakeMailbox.capabilities.set('ESEARCH', true)
+
+    const results = await searchEmails([account], 'ALL', 'INBOX', limit)
+
+    expect(results).toHaveLength(limit)
+    const calls = fakeMailbox.search.mock.calls as Array<[unknown, { returnOptions?: unknown[] } | undefined]>
+    expect(calls.length).toBeGreaterThanOrEqual(1)
+    expect(calls.every(([, options]) => options?.returnOptions === undefined)).toBe(true)
+  })
+
+  it.each([
+    ['BAD', 'Error in IMAP command UID SEARCH: Invalid search interval parameter'],
+    ['NO', '[CANNOT] Search criteria not supported']
+  ] as const)('reports the server %s refusal when a bounded UID-window search is rejected', async (status, text) => {
+    fakeMailbox.search = vi.fn(async () => {
+      fakeMailbox.clientOptions?.logger?.warn({
+        err: {
+          responseStatus: status,
+          responseText: `  ${text}  `
+        }
+      })
+      return false
+    })
+
+    const results = await searchEmails([account], 'ALL', 'INBOX', limit)
+
+    expect(results).toHaveLength(0)
+    expect(results.unavailableAccounts?.[0]?.reason).toBe(
+      `Unable to search this account: IMAP UID SEARCH refused by server: ${status} ${text}`
+    )
+  })
+
+  it('does not leak a PARTIAL refusal into a subsequent bounded-window failure', async () => {
+    fakeMailbox.capabilities.set('ESEARCH', true)
+    fakeMailbox.capabilities.set('PARTIAL', true)
+    fakeMailbox.search = vi.fn(async (_criteria: unknown, options: { returnOptions?: unknown[] } | undefined) => {
+      if (options?.returnOptions) {
+        fakeMailbox.clientOptions?.logger?.warn({
+          err: {
+            responseStatus: 'BAD',
+            responseText: 'PARTIAL unsupported'
+          }
+        })
+        return false
+      }
+      return false
+    })
+
+    const results = await searchEmails([account], 'ALL', 'INBOX', limit)
+
+    expect(results).toHaveLength(0)
+    expect(results.unavailableAccounts?.[0]?.reason).toBe(
+      'Unable to search this account: IMAP UID SEARCH returned no result'
+    )
+  })
+
+  it('keeps the generic message when a search fails without a server refusal and ignores non-refusal logs', async () => {
+    fakeMailbox.search = vi.fn(async () => {
+      const logger = fakeMailbox.clientOptions?.logger
+      logger?.info?.({ msg: 'ignored' })
+      expect(logger?.isLevelEnabled?.('warn')).toBe(true)
+      expect(logger?.isLevelEnabled?.('trace')).toBe(false)
+      logger?.warn({})
+      logger?.warn({ err: { responseStatus: 'OK', responseText: 'not a refusal' } })
+      logger?.warn({ err: { responseStatus: 'BAD', responseText: '   ' } })
+      return false
+    })
+
+    const results = await searchEmails([account], 'ALL', 'INBOX', limit)
+
+    expect(results.unavailableAccounts?.[0]?.reason).toBe(
+      'Unable to search this account: IMAP UID SEARCH returned no result'
+    )
+  })
 })

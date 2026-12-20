@@ -466,6 +466,25 @@ describe('searchEmails', () => {
     const res = await searchEmails([account], 'ALL', 'INBOX', 1)
     expect(res[0].from).toBe('<no-name@test.com>')
   })
+
+  it.each([
+    ['valid Date', new Date('2026-12-18T22:12:18.000Z'), '2026-12-18T22:12:18.000Z'],
+    ['invalid Date', new Date('invalid'), ''],
+    ['raw string', 'Fri, 18 Dec 2026 23:12:18 +0100', 'Fri, 18 Dec 2026 23:12:18 +0100'],
+    ['empty string', '', ''],
+    ['undefined', undefined, '']
+  ] as const)('formats %s envelope dates in search summaries', async (_label, envelopeDate, expected) => {
+    mockSimpleParser.mockResolvedValue({ text: 'text' } as any)
+    mockClient.search.mockResolvedValue([1])
+    mockClient.fetchAll.mockResolvedValueOnce([
+      {
+        uid: 1,
+        envelope: { date: envelopeDate }
+      }
+    ])
+    const res = await searchEmails([account], 'ALL', 'INBOX', 1)
+    expect(res[0]!.date).toBe(expected)
+  })
 })
 
 // ============================================================================
@@ -829,6 +848,18 @@ describe('getFolderStatus', () => {
 
   it('rejects UIDNEXT values above the unsigned 32-bit range', async () => {
     mockClient.status.mockResolvedValue({ path: 'INBOX', messages: 0, unseen: 0, uidNext: 0x1_0000_0000 })
+
+    await expect(getFolderStatus(account, 'INBOX')).rejects.toThrow('IMAP STATUS returned incomplete metadata')
+  })
+
+  it('rejects when client.status returns false', async () => {
+    mockClient.status.mockResolvedValue(false)
+
+    await expect(getFolderStatus(account, 'INBOX')).rejects.toThrow('IMAP STATUS returned incomplete metadata')
+  })
+
+  it('rejects when client.status returns undefined', async () => {
+    mockClient.status.mockResolvedValue(undefined as unknown as false)
 
     await expect(getFolderStatus(account, 'INBOX')).rejects.toThrow('IMAP STATUS returned incomplete metadata')
   })

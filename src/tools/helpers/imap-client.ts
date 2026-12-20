@@ -80,6 +80,37 @@ export interface FolderStatusInfo {
 }
 
 /**
+ * imapflow resolves a refused command (tagged NO/BAD) to `false` and only reports the
+ * server's reason through its logger. Keep the last refusal per client so callers can
+ * surface it instead of a generic message.
+ */
+const lastServerRefusal = new WeakMap<ImapFlow, string>()
+
+function createRefusalLogger(onRefusal: (text: string) => void) {
+  const ignore = () => {}
+  return {
+    trace: ignore,
+    debug: ignore,
+    info: ignore,
+    error: ignore,
+    fatal: ignore,
+    isLevelEnabled: (level: string) => level === 'warn',
+    warn: (entry: unknown) => {
+      const err = isRecord(entry) && isRecord(entry.err) ? entry.err : undefined
+      if (!err) return
+      const status = typeof err.responseStatus === 'string' ? err.responseStatus : ''
+      const text = typeof err.responseText === 'string' ? err.responseText.trim() : ''
+      if ((status === 'NO' || status === 'BAD') && text) onRefusal(`${status} ${text}`)
+    }
+  }
+}
+
+function describeSearchFailure(client: ImapFlow): string {
+  const refusal = lastServerRefusal.get(client)
+  return refusal ? `IMAP UID SEARCH refused by server: ${refusal}` : 'IMAP UID SEARCH returned no result'
+}
+
+/**
  * Create an ImapFlow client for the given account.
  * Uses XOAUTH2 for OAuth2 accounts, plain password otherwise.
  */
@@ -89,12 +120,14 @@ function createClient(account: AccountConfig): ImapFlow {
       ? { user: account.email, accessToken: account.oauth2!.accessToken }
       : { user: account.email, pass: account.password }
 
-  const client = new ImapFlow({
+  // Assigned right below; the logger only fires once the client is connected.
+  let client: ImapFlow
+  client = new ImapFlow({
     host: account.imap.host,
     port: account.imap.port,
     secure: account.imap.secure,
     auth,
-    logger: false
+    logger: createRefusalLogger((text) => lastServerRefusal.set(client, text))
   })
   // close() rejects connect(), then startSession still calls authenticate() and
   // emits "Already logged out". Without a listener Node exits the MCP process.
@@ -307,6 +340,10 @@ function hasEsearchCapability(client: ImapFlow): boolean {
   )
 }
 
+function hasPartialCapability(client: ImapFlow): boolean {
+  return client.capabilities.has('PARTIAL')
+}
+
 function isValidUid(value: unknown, minUid: number, maxUid: number): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= minUid && value <= maxUid
 }
@@ -382,9 +419,10 @@ async function searchNewestUidsInBoundedWindows(
   let currentWindowSize = INITIAL_UID_SEARCH_WINDOW_SIZE
   for (let high = uidNext - 1; high >= 1 && selectedUids.length < limit; ) {
     const low = Math.max(1, high - currentWindowSize + 1)
+    lastServerRefusal.delete(client)
     const searchResult = await client.search({ ...criteria, uid: `${low}:${high}` }, { uid: true })
 
-    if (searchResult === false) throw new Error('IMAP UID SEARCH returned no result')
+    if (searchResult === false) throw new Error(describeSearchFailure(client))
     if (!isValidFallbackUids(searchResult, low, high)) throw new Error('IMAP UID SEARCH returned invalid UIDs')
 
     for (const uid of searchResult) {
@@ -414,7 +452,10 @@ async function searchNewestUidsInBoundedWindows(
 async function searchNewestUids(client: ImapFlow, criteria: SearchObject, limit: number): Promise<string | number[]> {
   if (limit <= 0) return []
 
-  if (hasEsearchCapability(client)) {
+  // RETURN (PARTIAL ...) is RFC 9394 and needs its own capability: ESEARCH servers
+  // without it (e.g. Dovecot) answer BAD "PARTIAL range broken".
+  if (hasEsearchCapability(client) && hasPartialCapability(client)) {
+    lastServerRefusal.delete(client)
     const searchResult = await client.search(criteria, {
       uid: true,
       returnOptions: [{ partial: `-${limit}:-1` }]
@@ -453,6 +494,11 @@ async function mapLimit<T, R>(items: T[], limit: number, mapper: (item: T) => Pr
   await Promise.all(workers)
 
   return results
+}
+
+function formatEnvelopeDate(date: Date | string | undefined): string {
+  if (date instanceof Date) return Number.isNaN(date.getTime()) ? '' : date.toISOString()
+  return date || ''
 }
 
 /**
@@ -729,7 +775,7 @@ export async function searchEmails(
               ? `${msg.envelope.from[0].name || ''} <${msg.envelope.from[0].address || ''}>`.trim()
               : '',
             to: msg.envelope?.to?.map((a) => a.address).join(', ') || '',
-            date: msg.envelope?.date?.toISOString() || '',
+            date: formatEnvelopeDate(msg.envelope?.date),
             flags: Array.from((msg.flags as Set<string> | string[]) || []),
             snippet
           }
@@ -944,9 +990,9 @@ export async function getFolderStatus(account: AccountConfig, folder: string): P
       unseen: true,
       uidNext: true
     })
-    const messages = status?.messages
-    const unseen = status?.unseen
-    const uidNext = status?.uidNext
+    const messages = status ? status.messages : undefined
+    const unseen = status ? status.unseen : undefined
+    const uidNext = status ? status.uidNext : undefined
 
     if (
       typeof messages !== 'number' ||
