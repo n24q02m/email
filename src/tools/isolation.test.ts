@@ -18,7 +18,7 @@ interface FakeImapOptions {
   port: number
   secure: boolean
   auth: { user: string; pass?: string; accessToken?: string }
-  logger: boolean
+  logger: unknown
 }
 
 const { buildClient, connectedUsers } = vi.hoisted(() => {
