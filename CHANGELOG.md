@@ -2,6 +2,34 @@
 
 <!-- version list -->
 
+## v1.54.0-beta.1 (2026-12-20)
+
+### Bug Fixes
+
+- Align commercial support pricing in README with docs.n24q02m.com/support
+  ([#1341](https://github.com/n24q02m/email/pull/1341),
+  [`9f4cc58`](https://github.com/n24q02m/email/commit/9f4cc58f6a64f1b766e268179572cbdc878b6516))
+
+- **deps**: Lock file maintenance ([#1339](https://github.com/n24q02m/email/pull/1339),
+  [`2d72775`](https://github.com/n24q02m/email/commit/2d7277585123eb43c4dc297e7d2aeeeeb2f2a03e))
+
+- **deps**: Update non-major dev dependencies ([#1338](https://github.com/n24q02m/email/pull/1338),
+  [`503d4e7`](https://github.com/n24q02m/email/commit/503d4e7ffc13f67ccf5c776c2c9b5f15bac6c4dd))
+
+- **deps**: Update patch dependencies ([#1336](https://github.com/n24q02m/email/pull/1336),
+  [`163201b`](https://github.com/n24q02m/email/commit/163201b6093349a6d19b98b6719cda42aa97c34d))
+
+- **search**: Fix Dovecot 2.4 search, surface IMAP refusals, and upgrade imapflow
+  ([#1340](https://github.com/n24q02m/email/pull/1340),
+  [`597468e`](https://github.com/n24q02m/email/commit/597468e389e88426b6fdca30543bbf5885fc5424))
+
+### Features
+
+- Add GitHub Sponsors tiers and commercial support CTA
+  ([#1335](https://github.com/n24q02m/email/pull/1335),
+  [`2adb883`](https://github.com/n24q02m/email/commit/2adb883348714d1387e1063e8058e7d83f91b154))
+
+
 ## v1.53.0 (2026-12-18)
 
 
