@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v1.54.1-beta.1 (2026-12-22)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1344](https://github.com/n24q02m/email/pull/1344),
+  [`d52c28a`](https://github.com/n24q02m/email/commit/d52c28a0412ee6aae0aeb7ee490889a36048a527))
+
+- **deps**: Update imapflow to ^2.15.0 ([#1343](https://github.com/n24q02m/email/pull/1343),
+  [`7469998`](https://github.com/n24q02m/email/commit/746999834179ec61b1d25d8f2347b1d4ff1f1b52))
+
+- **deps**: Update patch dependencies ([#1342](https://github.com/n24q02m/email/pull/1342),
+  [`fef24f4`](https://github.com/n24q02m/email/commit/fef24f4b09f9f8871a6f34f2838943215dcae07e))
+
+
 ## v1.54.0 (2026-12-20)
 
 
