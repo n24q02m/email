@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v1.54.2-beta.1 (2026-12-27)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1347](https://github.com/n24q02m/email/pull/1347),
+  [`bdb1515`](https://github.com/n24q02m/email/commit/bdb1515a95c0445aba1daa3fb053dab7577e81ca))
+
+- **deps**: Override domutils to >=4.1.0 to resolve OSV alert
+  ([#1350](https://github.com/n24q02m/email/pull/1350),
+  [`b5557ff`](https://github.com/n24q02m/email/commit/b5557ff24893d280c63acb1af2d464449900db90))
+
+- **deps**: Update minor dependencies ([#1346](https://github.com/n24q02m/email/pull/1346),
+  [`3306524`](https://github.com/n24q02m/email/commit/33065247970018963b6b107bfa6f1e829c48b1e9))
+
+- **deps**: Update oven/bun:1-alpine Docker digest to 7e14789
+  ([#1349](https://github.com/n24q02m/email/pull/1349),
+  [`ed65839`](https://github.com/n24q02m/email/commit/ed65839ad4c5b7b5ebca0cd5478a8e6930a1b6fb))
+
+
 ## v1.54.1 (2026-12-22)
 
 
