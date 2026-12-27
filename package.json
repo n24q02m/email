@@ -103,5 +103,8 @@
   "bugs": {
     "url": "https://github.com/n24q02m/email/issues"
   },
-  "homepage": "https://github.com/n24q02m/email#readme"
+  "homepage": "https://github.com/n24q02m/email#readme",
+  "overrides": {
+    "domutils": ">=4.1.0"
+  }
 }
