@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.54.3-beta.1 (2026-12-28)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1352](https://github.com/n24q02m/email/pull/1352),
+  [`0c06c96`](https://github.com/n24q02m/email/commit/0c06c96f19185dddeecc3accf5cd43f1cf2954aa))
+
+- **deps**: Update @n24q02m/hull to ^0.17.0 ([#1351](https://github.com/n24q02m/email/pull/1351),
+  [`d7bff2e`](https://github.com/n24q02m/email/commit/d7bff2ef88421abac6d878591975b6b0b5a23a33))
+
+- **deps**: Update non-major dev dependencies ([#1348](https://github.com/n24q02m/email/pull/1348),
+  [`65c3c28`](https://github.com/n24q02m/email/commit/65c3c2866750fadf91290c917ea34540947753f8))
+
+- **deps**: Update patch dependencies ([#1345](https://github.com/n24q02m/email/pull/1345),
+  [`69e7f52`](https://github.com/n24q02m/email/commit/69e7f5249b9812f0a7fee1e7c93e101c39b78d85))
+
+
 ## v1.54.2 (2026-12-27)
 
 
