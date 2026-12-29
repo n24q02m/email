@@ -2,6 +2,20 @@
 
 <!-- version list -->
 
+## v1.54.4-beta.1 (2026-12-29)
+
+### Bug Fixes
+
+- Fast-path cli version flag ([#1355](https://github.com/n24q02m/email/pull/1355),
+  [`429912f`](https://github.com/n24q02m/email/commit/429912f87d589539f3097e7b927ee7fa1a03fb2d))
+
+- **deps**: Lock file maintenance ([#1354](https://github.com/n24q02m/email/pull/1354),
+  [`f3cc847`](https://github.com/n24q02m/email/commit/f3cc847bf6054e8005fd1a9abceb1cd79385978a))
+
+- **deps**: Update patch dependencies ([#1353](https://github.com/n24q02m/email/pull/1353),
+  [`87a5863`](https://github.com/n24q02m/email/commit/87a58630feb1fc1ed3426c1c85572c4c12351f04))
+
+
 ## v1.54.3 (2026-12-28)
 
 
