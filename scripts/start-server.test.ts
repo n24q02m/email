@@ -1,6 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { PerPluginStore, setHomeDirForTesting } from '@n24q02m/hull/storage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runAuth, runLogout } from '../src/auth-cli.js'
@@ -272,5 +274,23 @@ describe('start-server (buildCli wiring)', { timeout: 30_000 }, () => {
     expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('email: not configured'))
     expect(process.exit).toHaveBeenCalledWith(0)
     logSpy.mockRestore()
+  })
+})
+
+describe('built bin/cli.mjs fast version path', () => {
+  const execFileAsync = promisify(execFile)
+  const binPath = join(process.cwd(), 'bin', 'cli.mjs')
+  const pkgVersion = (JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf-8')) as { version: string })
+    .version
+
+  it.each(['--version', '-V'])('prints email version quickly for %s without loading heavy deps', async (flag) => {
+    if (!existsSync(binPath)) {
+      await execFileAsync(process.execPath, [join(process.cwd(), 'scripts', 'build-cli.js')], { timeout: 60_000 })
+    }
+    const start = Date.now()
+    const { stdout } = await execFileAsync(process.execPath, [binPath, flag], { timeout: 5000 })
+    const elapsed = Date.now() - start
+    expect(stdout.trim()).toBe(`email ${pkgVersion}`)
+    expect(elapsed).toBeLessThan(2000)
   })
 })
