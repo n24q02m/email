@@ -2,6 +2,23 @@
 
 <!-- version list -->
 
+## v1.54.5-beta.1 (2027-01-01)
+
+### Bug Fixes
+
+- **deps**: Lock file maintenance ([#1359](https://github.com/n24q02m/email/pull/1359),
+  [`e009486`](https://github.com/n24q02m/email/commit/e00948640946b67c0b5b0bb61e3b6616056641e0))
+
+- **deps**: Update minor dependencies ([#1357](https://github.com/n24q02m/email/pull/1357),
+  [`1ff2f0e`](https://github.com/n24q02m/email/commit/1ff2f0e9038ae8389805923fba45571e03883941))
+
+- **deps**: Update nodemailer to v11 ([#1358](https://github.com/n24q02m/email/pull/1358),
+  [`7272a0c`](https://github.com/n24q02m/email/commit/7272a0c14ccafa834036a6cb593aee184cb7e9af))
+
+- **deps**: Update patch dependencies ([#1356](https://github.com/n24q02m/email/pull/1356),
+  [`7258705`](https://github.com/n24q02m/email/commit/7258705303d63ad976d85c8e3bd5946559649e97))
+
+
 ## v1.54.4 (2026-12-29)
 
 
